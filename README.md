@@ -2,7 +2,7 @@
 
 German flashcards as a web app you can add to your iPhone home screen. Mobile first, with a sidebar layout on desktop. Port of the native SwiftUI app.
 
-**Live:** https://chevimo77-maker.github.io/kartei/
+**Live:** https://chevimo77-maker.github.io/FlashKards/
 
 ## Features
 

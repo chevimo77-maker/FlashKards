@@ -1,0 +1,729 @@
+import {
+  WORD_COLORS, SCOPES, esc, splitWords, bionicSplit, cleanStyle, emphasisStyles, relativeLabel,
+  searchCards, highlightHTML,
+} from './logic.js';
+import * as store from './store.js';
+import { db } from './store.js';
+import { PROVIDERS, settings, generate } from './ai.js';
+
+// MARK: Preferences (not secret, plain localStorage)
+
+const pref = {
+  get appearance() { return localStorage.getItem('kartei.appearance') || 'system'; },
+  set appearance(v) { localStorage.setItem('kartei.appearance', v); },
+  get bionic() { return localStorage.getItem('kartei.bionic') === '1'; },
+  set bionic(v) { localStorage.setItem('kartei.bionic', v ? '1' : '0'); },
+  get name() { return localStorage.getItem('kartei.name') || ''; },
+  set name(v) { localStorage.setItem('kartei.name', v); },
+  get autoMeta() { return localStorage.getItem('kartei.autoMeta') !== '0'; },
+  set autoMeta(v) { localStorage.setItem('kartei.autoMeta', v ? '1' : '0'); },
+  get highlight() { return localStorage.getItem('kartei.highlight') !== '0'; },
+  set highlight(v) { localStorage.setItem('kartei.highlight', v ? '1' : '0'); },
+};
+
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => pref.appearance === 'dark' || (pref.appearance === 'system' && systemDark.matches);
+
+function applyTheme() {
+  const dark = isDark();
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#141311' : '#F5F2EB';
+}
+
+// MARK: Icons
+
+const icon = (path, size = 22) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+const I = {
+  library: '<path d="M4 19V5"/><path d="M8 19V5"/><path d="M12 19V7l4-2 4 14-4 1z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  sparkles: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
+  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
+  camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  photo: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+};
+
+// MARK: Shared pieces
+
+const wordColor = (hex) => {
+  const known = WORD_COLORS.find((c) => c.hex === hex);
+  return '#' + (known && isDark() ? known.dark : hex);
+};
+
+function piece(text, st, bold) {
+  if (!text) return '';
+  const cls = [bold ? 'b' : '', st.italic ? 'i' : '', st.underline ? 'u' : ''].filter(Boolean).join(' ');
+  const color = st.colorHex ? ` style="color:${wordColor(st.colorHex)}"` : '';
+  return `<span class="${cls}"${color}>${esc(text)}</span>`;
+}
+
+function sentenceHTML(words, styles, bionic = pref.bionic) {
+  return words.map((w, i) => {
+    const st = styles[i] || {};
+    if (!bionic) return piece(w, st, st.bold);
+    const { head, tail } = bionicSplit(w);
+    return piece(head, st, true) + piece(tail, st, st.bold);
+  }).join(' ');
+}
+
+const chip = (text, kind = 'label', remove = '') =>
+  `<span class="chip ${kind}${remove ? ' removable' : ''}">${esc(text)}${remove}</span>`;
+
+const removeBtn = (act, id, name) =>
+  `<button class="chip-x" data-act="${act}" data-id="${esc(id)}" aria-label="Remove ${esc(name)}">${icon(I.x, 14)}</button>`;
+
+function chipsFor(c, withDate = true) {
+  const cats = c.categories.map(store.category).filter(Boolean).map((x) => chip(x.name, 'category'));
+  const labs = c.labels.map(store.label).filter(Boolean).map((x) => chip(x.name));
+  const date = withDate ? `<span class="date">${relativeLabel(c.createdAt)}</span>` : '';
+  return `<div class="flow">${cats.join('')}${labs.join('')}${date}</div>`;
+}
+
+const fullDate = (iso) => new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+
+function header(title, { back, actions = '' } = {}) {
+  const backBtn = back
+    ? `<a class="icon-btn" href="${back}" aria-label="Back">${icon(I.back)}</a>`
+    : '';
+  return `<header class="bar${back ? ' inline' : ''}">
+    ${backBtn}<h1>${esc(title)}</h1><div class="actions">${actions}</div></header>`;
+}
+
+const toggle = (id, label, checked, hint = '', disabled = false) => `
+  <label class="toggle-row">
+    <span><span class="toggle-label">${esc(label)}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}</span>
+    <input type="checkbox" role="switch" id="${id}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+  </label>`;
+
+// MARK: State
+
+const ui = {
+  filter: null,
+  query: '',
+  scope: 'All',
+  showTranslation: false,
+  editor: null,
+  aiFile: null,
+  aiPreview: null,
+  aiLoading: false,
+  aiError: '',
+  drafts: [],
+  importMessage: '',
+};
+
+const view = document.getElementById('view');
+
+function route() {
+  const [, name = 'library', id] = location.hash.split('/');
+  return { name, id };
+}
+
+function render() {
+  const { name, id } = route();
+  document.querySelectorAll('.tabs a').forEach((a) => {
+    const on = a.dataset.tab === name || (name === 'card' && a.dataset.tab === 'library');
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  const screens = { library, card: cardDetail, edit: editor, new: editor, search, ai, review, labels, settings: settingsView };
+  view.innerHTML = (screens[name] || library)(id);
+  document.title = `Kartei · ${document.querySelector('#view h1')?.textContent || ''}`;
+}
+
+const go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
+const persist = () => { store.save(); render(); };
+
+// MARK: Library
+
+function library() {
+  const cats = [...db.categories].sort(store.byName);
+  if (ui.filter && !store.category(ui.filter)) ui.filter = null;
+  const shown = store.cardsNewestFirst().filter((c) => !ui.filter || c.categories.includes(ui.filter));
+  const filterChip = (id, name) =>
+    `<button class="pill${ui.filter === id ? ' active' : ''}" data-act="filter" data-id="${id ?? ''}">${esc(name)}</button>`;
+  return `${header('Library', {
+    actions: `<a class="icon-btn only-mobile" href="#/settings" aria-label="Settings">${icon(I.gear)}</a>
+              <a class="icon-btn accent" href="#/new" aria-label="New card">${icon(I.plus)}</a>`,
+  })}
+  <div class="scroller"><div class="pills">${filterChip(null, 'All')}${cats.map((c) => filterChip(c.id, c.name)).join('')}</div></div>
+  <p class="muted small">Sorted by creation date</p>
+  <div class="grid">${shown.map(cardRow).join('') || '<p class="empty">No cards yet. Tap + to add one.</p>'}</div>`;
+}
+
+const cardRow = (c) => `
+  <a class="card row" href="#/card/${c.id}">
+    <div class="sentence">${sentenceHTML(splitWords(c.german), c.styles)}</div>
+    <div class="translation">${esc(c.translation)}</div>
+    ${chipsFor(c)}
+  </a>`;
+
+// MARK: Card detail
+
+function cardDetail(id) {
+  const c = store.card(id);
+  if (!c) return `${header('Card', { back: '#/library' })}<p class="empty">This card no longer exists.</p>`;
+  const cats = c.categories.map(store.category).filter(Boolean);
+  const labs = c.labels.map(store.label).filter(Boolean);
+  return `${header('Card', {
+    back: '#/library',
+    actions: `<a class="icon-btn" href="#/edit/${c.id}" aria-label="Edit">${icon(I.pencil)}</a>`,
+  })}
+  <div class="narrow stack">
+    <section class="card stack">
+      <h2 class="section">German</h2>
+      <div class="sentence big">${sentenceHTML(splitWords(c.german), c.styles)}</div>
+      <hr>
+      <h2 class="section">English</h2>
+      ${ui.showTranslation ? `<p class="translation big">${esc(c.translation)}</p>` : '<div class="redacted" aria-hidden="true"></div>'}
+      <button class="btn tint" data-act="toggle-translation">${ui.showTranslation ? 'Hide translation' : 'Show translation'}</button>
+    </section>
+    ${cats.length ? `<div><h2 class="section">Categories</h2><div class="flow">${cats.map((x) => chip(x.name, 'category')).join('')}</div></div>` : ''}
+    ${labs.length ? `<div><h2 class="section">Labels</h2><div class="flow">${labs.map((x) => chip(x.name)).join('')}</div></div>` : ''}
+    <p class="muted small">Created: ${fullDate(c.createdAt)}<br>Edited: ${fullDate(c.updatedAt)}</p>
+    <button class="btn danger-text" data-act="delete-card" data-id="${c.id}">Delete card</button>
+  </div>`;
+}
+
+// MARK: Editor
+
+function openEditor(id) {
+  const c = id ? store.card(id) : null;
+  ui.editor = {
+    id: c?.id ?? null,
+    german: c?.german ?? '',
+    translation: c?.translation ?? '',
+    styles: structuredClone(c?.styles ?? {}),
+    categories: [...(c?.categories ?? [])],
+    labels: [...(c?.labels ?? [])],
+    selected: null,
+    adding: null,
+  };
+}
+
+function editor(id) {
+  if (!ui.editor || ui.editor.id !== (id ?? null)) openEditor(id);
+  const e = ui.editor;
+  const c = e.id ? store.card(e.id) : null;
+  if (e.id && !c) return `${header('Edit card', { back: '#/library' })}<p class="empty">This card no longer exists.</p>`;
+  const back = e.id ? `#/card/${e.id}` : '#/library';
+  return `${header(e.id ? 'Edit card' : 'New card', {
+    back,
+    actions: `<button class="btn small primary" data-act="save-card" ${e.german.trim() ? '' : 'disabled'} id="save-card">Save</button>`,
+  })}
+  <div class="narrow stack editor">
+    <section class="card stack">
+      <label class="section" for="german">German sentence</label>
+      <textarea id="german" rows="2" placeholder="Type a German sentence" autocapitalize="sentences">${esc(e.german)}</textarea>
+      <hr>
+      <div id="words" class="flow words">${wordsHTML()}</div>
+      <p class="muted small">Tap a word to change its format and color.</p>
+    </section>
+    <div>
+      <label class="section" for="translation">Translation</label>
+      <input id="translation" class="field" placeholder="English translation" value="${esc(e.translation)}">
+    </div>
+    ${metaEditor('categories', 'Categories')}
+    ${metaEditor('labels', 'Labels')}
+    ${c ? `<p class="muted small">Created: ${fullDate(c.createdAt)}<br>Edited: ${fullDate(c.updatedAt)}</p>` : ''}
+  </div>
+  <div id="formatbar" class="formatbar">${formatBarHTML()}</div>`;
+}
+
+function wordsHTML() {
+  const e = ui.editor;
+  const words = splitWords(e.german);
+  if (!words.length) return '<span class="muted small">Your sentence appears here.</span>';
+  return words.map((w, i) => `<button class="word${e.selected === i ? ' selected' : ''}" data-act="select-word" data-i="${i}" aria-pressed="${e.selected === i}">${sentenceHTML([w], { 0: e.styles[i] || {} }, false)}</button>`).join('');
+}
+
+function formatBarHTML() {
+  const e = ui.editor;
+  const words = splitWords(e.german);
+  const st = (e.selected != null && e.styles[e.selected]) || {};
+  const off = e.selected == null ? 'disabled' : '';
+  const word = e.selected != null ? words[e.selected].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '') : '';
+  const current = st.colorHex || WORD_COLORS[0].hex;
+  return `<div class="formatbar-inner${off ? ' off' : ''}">
+    <p class="muted small">${e.selected != null ? `Format of «${esc(word)}»` : 'Select a word'}</p>
+    <div class="fmt-row">
+      <button class="fmt b${st.bold ? ' on' : ''}" data-act="fmt" data-k="bold" aria-pressed="${!!st.bold}" aria-label="Bold" ${off}>B</button>
+      <button class="fmt i${st.italic ? ' on' : ''}" data-act="fmt" data-k="italic" aria-pressed="${!!st.italic}" aria-label="Italic" ${off}>I</button>
+      <button class="fmt u${st.underline ? ' on' : ''}" data-act="fmt" data-k="underline" aria-pressed="${!!st.underline}" aria-label="Underline" ${off}>U</button>
+      <span class="spacer"></span>
+      <button class="link-btn" data-act="clear-format" ${off}>Clear format</button>
+    </div>
+    <div class="swatches">${WORD_COLORS.map((c) => `
+      <button class="swatch${current === c.hex ? ' on' : ''}" data-act="color" data-hex="${c.hex}" aria-label="${c.name}" aria-pressed="${current === c.hex}" ${off}>
+        <span style="background:${wordColor(c.hex)};--ring:${wordColor(c.hex)}"></span></button>`).join('')}
+    </div>
+  </div>`;
+}
+
+function metaEditor(field, title) {
+  const e = ui.editor;
+  const isCat = field === 'categories';
+  const get = isCat ? store.category : store.label;
+  const kind = isCat ? 'category' : 'label';
+  const chosen = e[field].map(get).filter(Boolean);
+  const available = (isCat ? db.categories : db.labels).filter((x) => !e[field].includes(x.id)).sort(store.byName);
+  const panel = e.adding === field ? `
+    <div class="add-panel">
+      ${available.length ? `<div class="flow">${available.map((x) => `<button class="chip ${kind} pick" data-act="add-existing" data-field="${field}" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+      <div class="inline-add">
+        <input class="field" id="new-${field}" placeholder="New ${isCat ? 'category' : 'label'}" enterkeyhint="done">
+        <button class="btn small primary" data-act="add-new" data-field="${field}">Add</button>
+      </div>
+    </div>` : '';
+  return `<div>
+    <h2 class="section">${title}</h2>
+    <div class="flow">
+      ${chosen.map((x) => chip(x.name, kind, removeBtn('remove-meta', x.id, x.name).replace('data-act', `data-field="${field}" data-act`))).join('')}
+      <button class="add-chip" data-act="toggle-add" data-field="${field}" aria-expanded="${e.adding === field}">${icon(I.plus, 16)} Add</button>
+    </div>
+    ${panel}
+  </div>`;
+}
+
+function refreshEditorParts() {
+  document.getElementById('words').innerHTML = wordsHTML();
+  document.getElementById('formatbar').innerHTML = formatBarHTML();
+  document.getElementById('save-card').disabled = !ui.editor.german.trim();
+}
+
+function saveEditor() {
+  const e = ui.editor;
+  const german = e.german.trim();
+  if (!german) return;
+  const styles = {};
+  for (const [k, v] of Object.entries(e.styles)) {
+    const st = cleanStyle(v);
+    if (st && Number(k) < splitWords(german).length) styles[k] = st;
+  }
+  let id = e.id;
+  if (id) {
+    Object.assign(store.card(id), {
+      german, translation: e.translation.trim(), styles,
+      categories: e.categories, labels: e.labels, updatedAt: new Date().toISOString(),
+    });
+  } else {
+    id = store.addCard({ german, translation: e.translation.trim(), styles, categories: e.categories, labels: e.labels }).id;
+  }
+  store.save();
+  ui.editor = null;
+  ui.showTranslation = false;
+  go(`#/card/${id}`);
+}
+
+// MARK: Search
+
+function search() {
+  return `${header('Search')}
+  <label class="searchbox">
+    ${icon(I.search, 20)}
+    <input id="q" type="search" placeholder="Search all cards" value="${esc(ui.query)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search all cards">
+  </label>
+  <div class="scroller"><div class="pills">${SCOPES.map((s) => `<button class="pill${ui.scope === s ? ' active' : ''}" data-act="scope" data-s="${s}">${s}</button>`).join('')}</div></div>
+  <div id="results">${resultsHTML()}</div>`;
+}
+
+function resultsHTML() {
+  const name = (get) => (id) => get(id)?.name ?? '';
+  const results = searchCards(store.cardsNewestFirst(), name(store.category), name(store.label), ui.query, ui.scope);
+  if (!ui.query.trim()) return '<p class="muted small">Type a word in German or English.</p>';
+  return `<p class="muted small">${results.length === 1 ? '1 result' : `${results.length} results`}</p>
+  <div class="grid">${results.map((c) => `
+    <a class="card row" href="#/card/${c.id}">
+      <div class="sentence">${highlightHTML(c.german, ui.query)}</div>
+      <div class="translation">${highlightHTML(c.translation, ui.query)}</div>
+      ${chipsFor(c)}
+    </a>`).join('')}</div>`;
+}
+
+// MARK: Create with AI
+
+function tokenSection() {
+  const provider = settings.provider;
+  const token = settings.token();
+  return `<section class="card stack">
+    <div class="row-between">
+      <h2 class="title">Connection</h2>
+      ${token ? `<span class="badge ok">${icon(I.check, 14)} Connected</span>` : ''}
+    </div>
+    <label class="select-row"><span>Provider</span>
+      <select id="provider">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === provider ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    </label>
+    <input id="token" class="field" type="password" placeholder="${PROVIDERS[provider]} API token" value="${esc(token)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API token">
+    ${provider === 'openai' ? `<input id="openai-model" class="field" placeholder="Model" value="${esc(settings.openaiModel)}" autocapitalize="off" spellcheck="false" aria-label="OpenAI model">` : ''}
+    <p class="muted small">The token is stored only in this browser on this device and is sent only to ${PROVIDERS[provider]}.</p>
+  </section>`;
+}
+
+function ai() {
+  const ready = ui.aiFile && settings.token() && !ui.aiLoading;
+  return `${header('Create with AI')}
+  <div class="narrow stack">
+    <p class="muted">Upload a photo and the AI creates the cards with formatting, categories, labels and date.</p>
+    ${tokenSection()}
+    <section class="card stack">
+      <h2 class="title">Photo</h2>
+      <label class="drop">
+        <input type="file" accept="image/*" id="photo-input" class="visually-hidden">
+        ${ui.aiPreview ? `<img src="${ui.aiPreview}" alt="Selected photo">` : `<span class="drop-empty">${icon(I.photo, 28)}<span>Book page, notes or sign</span></span>`}
+      </label>
+      <label class="btn tint">
+        <input type="file" accept="image/*" capture="environment" id="camera-input" class="visually-hidden">
+        ${icon(I.camera, 20)} Take photo
+      </label>
+    </section>
+    <section class="card">
+      ${toggle('auto-meta', 'Automatic categories and labels', pref.autoMeta)}
+      ${toggle('highlight', 'Highlight key words with formatting', pref.highlight)}
+      ${toggle('record-date', 'Record creation date', true, '', true)}
+    </section>
+    ${ui.aiError ? `<p class="error" role="alert">${esc(ui.aiError)}</p>` : ''}
+    <button class="btn primary large" data-act="generate" ${ready ? '' : 'disabled'}>
+      ${ui.aiLoading ? '<span class="spinner" aria-hidden="true"></span> Generating…' : `${icon(I.sparkles, 20)} Generate cards`}
+    </button>
+  </div>`;
+}
+
+function review() {
+  if (!ui.drafts.length) return `${header('Review cards', { back: '#/ai' })}<p class="empty">Nothing to review.</p>`;
+  const n = ui.drafts.filter((d) => d.include).length;
+  return `${header('Review cards', { back: '#/ai' })}
+  <div class="narrow stack">
+    <div><h2 class="title big">${ui.drafts.length} cards</h2><p class="muted small">Review, edit or remove before saving.</p></div>
+    ${ui.drafts.map((d, i) => `
+      <section class="card draft${d.include ? '' : ' excluded'}">
+        <div class="stack tight">
+          <span class="ai-tag">${icon(I.sparkles, 14)} Suggested by AI</span>
+          <div class="sentence">${sentenceHTML(splitWords(d.german), emphasisStyles(d.emphasized), false)}</div>
+          <div class="translation">${esc(d.translation)}</div>
+          <div class="flow">${d.category ? chip(d.category, 'category') : ''}${d.labels.map((l) => chip(l)).join('')}<span class="date">Today</span></div>
+        </div>
+        <input type="checkbox" role="switch" data-draft="${i}" ${d.include ? 'checked' : ''} aria-label="Save this card">
+      </section>`).join('')}
+  </div>
+  <div class="bottom-actions">
+    <button class="btn outline" data-act="discard">Discard</button>
+    <button class="btn primary grow" data-act="save-drafts" ${n ? '' : 'disabled'}>Save ${n} ${n === 1 ? 'card' : 'cards'}</button>
+  </div>`;
+}
+
+function setPhoto(file) {
+  if (!file) return;
+  if (ui.aiPreview) URL.revokeObjectURL(ui.aiPreview);
+  ui.aiFile = file;
+  ui.aiPreview = URL.createObjectURL(file);
+  ui.aiError = '';
+  render();
+}
+
+async function runGenerate() {
+  ui.aiLoading = true;
+  ui.aiError = '';
+  render();
+  try {
+    const cards = await generate(ui.aiFile, { autoMeta: pref.autoMeta, highlight: pref.highlight });
+    ui.drafts = cards.map((c) => ({ ...c, include: true }));
+    ui.aiLoading = false;
+    go('#/review');
+  } catch (e) {
+    ui.aiError = e.message;
+    ui.aiLoading = false;
+    render();
+  }
+}
+
+function saveDrafts() {
+  for (const d of ui.drafts.filter((x) => x.include)) {
+    store.addCard({
+      german: d.german, translation: d.translation, styles: emphasisStyles(d.emphasized),
+      categories: d.category ? [store.categoryNamed(d.category).id] : [],
+      labels: d.labels.map((l) => store.labelNamed(l).id),
+    });
+  }
+  store.save();
+  ui.drafts = [];
+  ui.aiFile = null;
+  ui.aiPreview = null;
+  go('#/library');
+}
+
+// MARK: Categories and labels
+
+function labels() {
+  const cats = [...db.categories].sort(store.byName);
+  const labs = [...db.labels].sort(store.byName);
+  return `${header('Categories & labels')}
+  <div class="narrow stack">
+    <section>
+      <h2 class="section">Categories</h2>
+      <div class="list">
+        ${cats.map((c) => `
+          <div class="list-row">
+            <span class="dot" style="background:#${c.colorHex}"></span>
+            <span class="grow name">${esc(c.name)}</span>
+            <span class="muted small">${store.countIn('categories', c.id)}</span>
+            <button class="icon-btn" data-act="rename-cat" data-id="${c.id}" aria-label="Rename category ${esc(c.name)}">${icon(I.pencil, 18)}</button>
+            <button class="icon-btn" data-act="delete-cat" data-id="${c.id}" aria-label="Delete category ${esc(c.name)}">${icon(I.trash, 18)}</button>
+          </div>`).join('')}
+        <form class="list-row" data-form="add-cat">
+          <input class="bare grow" name="name" placeholder="New category" aria-label="New category" autocomplete="off">
+          <button class="link-btn">Add</button>
+        </form>
+      </div>
+    </section>
+    <section>
+      <h2 class="section">Labels</h2>
+      <div class="list padded">
+        <div class="flow">${labs.map((l) => `
+          <span class="chip label removable">
+            <button class="chip-name" data-act="rename-label" data-id="${l.id}" aria-label="Rename label ${esc(l.name)}">${esc(l.name)}</button>
+            ${removeBtn('delete-label', l.id, l.name)}
+          </span>`).join('') || '<span class="muted small">No labels yet.</span>'}</div>
+        <form class="inline-add" data-form="add-label">
+          <input class="field" name="name" placeholder="New label" aria-label="New label" autocomplete="off">
+          <button class="btn small primary">Add</button>
+        </form>
+      </div>
+      <p class="muted small">A card can have several categories and several labels. Tap a label to rename it.</p>
+    </section>
+  </div>`;
+}
+
+function rename(item, kind) {
+  const name = prompt(`Rename ${kind}`, item.name)?.trim();
+  if (!name || name === item.name) return;
+  const list = kind === 'category' ? db.categories : db.labels;
+  if (list.some((x) => x !== item && x.name.toLowerCase() === name.toLowerCase())) {
+    alert(`A ${kind} called “${name}” already exists.`);
+    return;
+  }
+  item.name = name;
+  persist();
+}
+
+// MARK: Settings
+
+function settingsView() {
+  const initials = pref.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';
+  const sample = splitWords('Ich habe gestern einen langen Brief geschrieben.');
+  return `${header('Settings', { back: '#/library' })}
+  <div class="narrow stack">
+    <section>
+      <h2 class="section">Profile</h2>
+      <div class="list padded profile">
+        <span class="avatar" id="avatar">${esc(initials)}</span>
+        <div class="grow"><input id="name" class="bare title" placeholder="Your name" value="${esc(pref.name)}" aria-label="Your name" autocomplete="name">
+        <p class="muted small">Learning German</p></div>
+      </div>
+    </section>
+    <section>
+      <h2 class="section">Appearance</h2>
+      <div class="segmented" role="radiogroup" aria-label="Dark mode">
+        ${['light', 'dark', 'system'].map((v) => `<button role="radio" aria-checked="${pref.appearance === v}" class="${pref.appearance === v ? 'on' : ''}" data-act="appearance" data-v="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}
+      </div>
+    </section>
+    <section>
+      <h2 class="section">Reading</h2>
+      <div class="list padded">
+        ${toggle('bionic', 'Bionic reading', pref.bionic, 'Bolds the start of each word')}
+        <div class="sentence" id="bionic-sample">${sentenceHTML(sample, {})}</div>
+      </div>
+    </section>
+    <section><h2 class="section">AI</h2>${tokenSection()}</section>
+    <section>
+      <h2 class="section">Data</h2>
+      <div class="list">
+        <button class="list-row action" data-act="export">Export cards (JSON)</button>
+        <label class="list-row action">Import cards (JSON)<input type="file" accept="application/json,.json" id="import-input" class="visually-hidden"></label>
+      </div>
+      <p class="muted small">${ui.importMessage ? esc(ui.importMessage) : 'Cards are saved in this browser. Export them now and then as a backup. Files exported from the iOS app can be imported here.'}</p>
+    </section>
+    <section>
+      <h2 class="section">About</h2>
+      <div class="list"><div class="list-row"><span class="grow">Version</span><span class="muted">1.0 (web)</span></div></div>
+    </section>
+  </div>`;
+}
+
+function exportCards() {
+  const blob = new Blob([store.exportJSON()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `kartei-cards-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// MARK: Events
+
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  const { act, id } = el.dataset;
+  const e = ui.editor;
+  switch (act) {
+    case 'filter': ui.filter = id || null; render(); break;
+    case 'toggle-translation': ui.showTranslation = !ui.showTranslation; render(); break;
+    case 'delete-card':
+      if (confirm('Delete this card? This cannot be undone.')) { store.deleteCard(id); store.save(); go('#/library'); }
+      break;
+
+    case 'select-word': e.selected = Number(el.dataset.i); refreshEditorParts(); break;
+    case 'fmt': {
+      const st = { ...(e.styles[e.selected] || {}) };
+      st[el.dataset.k] = !st[el.dataset.k];
+      e.styles[e.selected] = st;
+      refreshEditorParts();
+      break;
+    }
+    case 'color': {
+      const st = { ...(e.styles[e.selected] || {}) };
+      if (el.dataset.hex === WORD_COLORS[0].hex) delete st.colorHex; else st.colorHex = el.dataset.hex;
+      e.styles[e.selected] = st;
+      refreshEditorParts();
+      break;
+    }
+    case 'clear-format': delete e.styles[e.selected]; refreshEditorParts(); break;
+    case 'toggle-add': e.adding = e.adding === el.dataset.field ? null : el.dataset.field; render(); document.getElementById(`new-${e.adding}`)?.focus(); break;
+    case 'add-existing': e[el.dataset.field].push(id); render(); break;
+    case 'add-new': addNewMeta(el.dataset.field); break;
+    case 'remove-meta': e[el.dataset.field] = e[el.dataset.field].filter((x) => x !== id); render(); break;
+    case 'save-card': saveEditor(); break;
+
+    case 'scope': ui.scope = el.dataset.s; render(); break;
+
+    case 'generate': runGenerate(); break;
+    case 'discard': ui.drafts = []; go('#/ai'); break;
+    case 'save-drafts': saveDrafts(); break;
+
+    case 'rename-cat': rename(store.category(id), 'category'); break;
+    case 'delete-cat':
+      if (confirm(`Delete the category “${store.category(id).name}”? Cards keep their other categories.`)) { store.deleteCategory(id); persist(); }
+      break;
+    case 'rename-label': rename(store.label(id), 'label'); break;
+    case 'delete-label':
+      if (confirm(`Delete the label “${store.label(id).name}”?`)) { store.deleteLabel(id); persist(); }
+      break;
+
+    case 'appearance': pref.appearance = el.dataset.v; applyTheme(); render(); break;
+    case 'export': exportCards(); break;
+    default: break;
+  }
+});
+
+function addNewMeta(field) {
+  const input = document.getElementById(`new-${field}`);
+  const name = input?.value.trim();
+  if (!name) return;
+  const item = field === 'categories' ? store.categoryNamed(name) : store.labelNamed(name);
+  store.save();
+  if (!ui.editor[field].includes(item.id)) ui.editor[field].push(item.id);
+  ui.editor.adding = null;
+  render();
+}
+
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' && ev.target.id?.startsWith('new-')) {
+    ev.preventDefault();
+    addNewMeta(ev.target.id.slice(4));
+  }
+});
+
+document.addEventListener('submit', (ev) => {
+  const form = ev.target.closest('[data-form]');
+  if (!form) return;
+  ev.preventDefault();
+  const name = form.elements.name.value.trim();
+  if (!name) return;
+  if (form.dataset.form === 'add-cat') store.categoryNamed(name); else store.labelNamed(name);
+  persist();
+  document.querySelector(`[data-form="${form.dataset.form}"] input`)?.focus();
+});
+
+document.addEventListener('input', (ev) => {
+  const t = ev.target;
+  switch (t.id) {
+    case 'german': {
+      const e = ui.editor;
+      e.german = t.value;
+      const n = splitWords(e.german).length;
+      for (const k of Object.keys(e.styles)) if (Number(k) >= n) delete e.styles[k];
+      if (e.selected != null && e.selected >= n) e.selected = null;
+      refreshEditorParts();
+      break;
+    }
+    case 'translation': ui.editor.translation = t.value; break;
+    case 'q': ui.query = t.value; document.getElementById('results').innerHTML = resultsHTML(); break;
+    case 'token': settings.setToken(t.value); break;
+    case 'openai-model': settings.openaiModel = t.value; break;
+    case 'name': {
+      pref.name = t.value;
+      const initials = t.value.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+      document.getElementById('avatar').textContent = initials || '?';
+      break;
+    }
+    default: break;
+  }
+});
+
+document.addEventListener('change', async (ev) => {
+  const t = ev.target;
+  if (t.dataset.draft != null) { ui.drafts[Number(t.dataset.draft)].include = t.checked; render(); return; }
+  switch (t.id) {
+    case 'token': render(); break; // refresh the Connected badge and the Generate button
+    case 'provider': settings.provider = t.value; render(); break;
+    case 'photo-input': case 'camera-input': setPhoto(t.files[0]); break;
+    case 'auto-meta': pref.autoMeta = t.checked; break;
+    case 'highlight': pref.highlight = t.checked; break;
+    case 'bionic':
+      pref.bionic = t.checked;
+      document.getElementById('bionic-sample').innerHTML = sentenceHTML(splitWords('Ich habe gestern einen langen Brief geschrieben.'), {});
+      break;
+    case 'import-input': {
+      const file = t.files[0];
+      if (!file) return;
+      try {
+        const n = store.importJSON(await file.text());
+        store.save();
+        ui.importMessage = `Imported ${n} ${n === 1 ? 'card' : 'cards'}.`;
+      } catch (e) {
+        ui.importMessage = `Import failed: ${e.message}`;
+      }
+      render();
+      break;
+    }
+    default: break;
+  }
+});
+
+window.addEventListener('hashchange', () => {
+  const { name } = route();
+  if (name !== 'edit' && name !== 'new') ui.editor = null;
+  if (name !== 'card') ui.showTranslation = false;
+  render();
+  view.scrollTop = 0;
+  window.scrollTo(0, 0);
+});
+
+systemDark.addEventListener('change', () => { applyTheme(); render(); });
+
+// MARK: Start
+
+store.load();
+applyTheme();
+if (!location.hash) history.replaceState(null, '', '#/library');
+render();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}

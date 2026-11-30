@@ -367,3 +367,26 @@ label.btn { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* MARK: Sign in */
+
+body.signed-out .tabs { display: none !important; }
+body.signed-out .app { display: block; }
+body.signed-out #view { max-width: none; padding-bottom: 32px; }
+.auth {
+  min-height: 100vh; min-height: 100dvh; width: 100%; max-width: 420px; margin: 0 auto;
+  display: flex; flex-direction: column; justify-content: center; gap: 20px;
+  padding: calc(env(safe-area-inset-top) + 24px) 0 24px;
+}
+.auth-brand { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.auth-brand img { border-radius: 14px; }
+.auth > .spinner { align-self: center; }
+.auth-form .btn.large { width: 100%; }
+.auth-links { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.auth-links .link-btn { padding: 0 6px; }
+.notice { font-size: 14px; padding: 10px 12px; border-radius: 12px; background: var(--ok-bg); color: var(--ok-ink); }
+.spinner.dark { border-color: var(--line); border-top-color: var(--accent); width: 28px; height: 28px; }
+.list-row.action.danger { color: var(--danger); }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+code { font-size: 0.9em; background: var(--chip); padding: 1px 5px; border-radius: 6px; }
+.auth-form .section { margin-bottom: 0; }

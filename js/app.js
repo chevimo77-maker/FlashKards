@@ -5,6 +5,7 @@ import {
 import * as store from './store.js';
 import { db } from './store.js';
 import { PROVIDERS, settings, generate } from './ai.js';
+import * as auth from './auth.js';
 
 // MARK: Preferences (not secret, plain localStorage)
 
@@ -116,6 +117,14 @@ const ui = {
   aiError: '',
   drafts: [],
   importMessage: '',
+  booting: true,
+  session: null,
+  recovery: false, // arrived from a password reset email
+  authMode: 'signin', // signin | signup | reset
+  authBusy: false,
+  authError: '',
+  authInfo: '',
+  authEmail: '',
 };
 
 const view = document.getElementById('view');
@@ -126,6 +135,13 @@ function route() {
 }
 
 function render() {
+  const signedOut = !ui.session || ui.recovery;
+  document.body.classList.toggle('signed-out', signedOut);
+  if (signedOut) {
+    view.innerHTML = authScreen();
+    document.title = 'Kartei';
+    return;
+  }
   const { name, id } = route();
   document.querySelectorAll('.tabs a').forEach((a) => {
     const on = a.dataset.tab === name || (name === 'card' && a.dataset.tab === 'library');
@@ -139,6 +155,93 @@ function render() {
 
 const go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
 const persist = () => { store.save(); render(); };
+
+// MARK: Sign in
+
+function authScreen() {
+  if (ui.booting) return '<div class="auth"><div class="auth-brand">Kartei</div><span class="spinner dark" aria-label="Loading"></span></div>';
+  if (!auth.configured) {
+    return `<div class="auth"><div class="auth-brand">Kartei</div>
+      <section class="card stack"><h1 class="title big">Setup needed</h1>
+      <p class="muted">Add the Supabase project URL and publishable key to <code>js/config.js</code> to turn on accounts.</p></section></div>`;
+  }
+  const mode = ui.recovery ? 'recovery' : ui.authMode;
+  const copy = {
+    signin: { title: 'Welcome back', sub: 'Sign in to see your cards on every device.', button: 'Sign in' },
+    signup: { title: 'Create your account', sub: 'Your cards are saved to your account and synced.', button: 'Create account' },
+    reset: { title: 'Reset password', sub: 'We email you a link to choose a new password.', button: 'Send reset link' },
+    recovery: { title: 'New password', sub: 'Choose a new password for your account.', button: 'Save password' },
+  }[mode];
+  const email = mode === 'recovery' ? '' : `
+      <label class="section" for="auth-email">Email</label>
+      <input id="auth-email" class="field" type="email" name="email" required autocomplete="email" inputmode="email"
+        autocapitalize="off" spellcheck="false" value="${esc(ui.authEmail)}">`;
+  const password = mode === 'reset' ? '' : `
+      <label class="section" for="auth-password">${mode === 'recovery' ? 'New password' : 'Password'}</label>
+      <input id="auth-password" class="field" type="password" name="password" required minlength="6"
+        autocomplete="${mode === 'signin' ? 'current-password' : 'new-password'}">
+      ${mode === 'signin' ? '' : '<p class="muted small">At least 6 characters.</p>'}`;
+  const links = {
+    signin: `<button type="button" class="link-btn" data-act="auth-mode" data-mode="reset">Forgot password?</button>
+      <p class="muted small">No account yet? <button type="button" class="link-btn" data-act="auth-mode" data-mode="signup">Create one</button></p>`,
+    signup: '<p class="muted small">Already have an account? <button type="button" class="link-btn" data-act="auth-mode" data-mode="signin">Sign in</button></p>',
+    reset: '<button type="button" class="link-btn" data-act="auth-mode" data-mode="signin">Back to sign in</button>',
+    recovery: '',
+  }[mode];
+  return `<div class="auth">
+    <div class="auth-brand"><img src="icons/icon-192.png" alt="" width="56" height="56"> Kartei</div>
+    <form class="card stack auth-form" data-form="auth" data-mode="${mode}" novalidate>
+      <div><h1 class="title big">${copy.title}</h1><p class="muted small">${copy.sub}</p></div>
+      <div class="stack tight">${email}${password}</div>
+      ${ui.authError ? `<p class="error" role="alert">${esc(ui.authError)}</p>` : ''}
+      ${ui.authInfo ? `<p class="notice" role="status">${esc(ui.authInfo)}</p>` : ''}
+      <button class="btn primary large" ${ui.authBusy ? 'disabled' : ''}>
+        ${ui.authBusy ? '<span class="spinner" aria-hidden="true"></span>' : ''}${copy.button}</button>
+      <div class="auth-links">${links}</div>
+    </form>
+  </div>`;
+}
+
+async function submitAuth(form) {
+  const mode = form.dataset.mode;
+  const email = form.elements.email?.value.trim() ?? '';
+  const password = form.elements.password?.value ?? '';
+  ui.authEmail = email || ui.authEmail;
+  ui.authError = '';
+  ui.authInfo = '';
+  if (mode !== 'recovery' && !/^\S+@\S+\.\S+$/.test(email)) { ui.authError = 'Enter a valid email address.'; render(); return; }
+  if (mode !== 'reset' && password.length < 6) { ui.authError = 'The password needs at least 6 characters.'; render(); return; }
+  ui.authBusy = true;
+  render();
+  try {
+    if (mode === 'signin') await auth.signIn(email, password);
+    if (mode === 'signup' && await auth.signUp(email, password)) {
+      ui.authMode = 'signin';
+      ui.authInfo = `We sent a confirmation link to ${email}. Open it, then sign in.`;
+    }
+    if (mode === 'reset') {
+      await auth.sendReset(email);
+      ui.authMode = 'signin';
+      ui.authInfo = `If ${email} has an account, a reset link is on its way.`;
+    }
+    if (mode === 'recovery') {
+      await auth.setPassword(password);
+      ui.recovery = false;
+    }
+  } catch (e) {
+    ui.authError = e.message;
+  }
+  ui.authBusy = false;
+  render();
+}
+
+function syncText() {
+  const s = store.sync;
+  if (s.status === 'syncing' || s.status === 'pending') return 'Saving…';
+  if (s.status === 'offline') return 'Offline. Changes are saved on this device and sync when you are back online.';
+  if (s.status === 'error') return `Sync problem: ${s.error}`;
+  return 'All changes saved to your account.';
+}
 
 // MARK: Library
 
@@ -527,6 +630,15 @@ function settingsView() {
       </div>
     </section>
     <section>
+      <h2 class="section">Account</h2>
+      <div class="list">
+        <div class="list-row"><span class="grow">Email</span><span class="muted ellipsis">${esc(ui.session?.user?.email ?? '')}</span></div>
+        <div class="list-row"><span class="grow small muted" id="sync-status" role="status">${esc(syncText())}</span>
+          ${store.sync.status === 'error' || store.sync.status === 'offline' ? '<button class="link-btn" data-act="sync-now">Retry</button>' : ''}</div>
+        <button class="list-row action danger" data-act="sign-out">Sign out</button>
+      </div>
+    </section>
+    <section>
       <h2 class="section">Appearance</h2>
       <div class="segmented" role="radiogroup" aria-label="Dark mode">
         ${['light', 'dark', 'system'].map((v) => `<button role="radio" aria-checked="${pref.appearance === v}" class="${pref.appearance === v ? 'on' : ''}" data-act="appearance" data-v="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}
@@ -546,7 +658,7 @@ function settingsView() {
         <button class="list-row action" data-act="export">Export cards (JSON)</button>
         <label class="list-row action">Import cards (JSON)<input type="file" accept="application/json,.json" id="import-input" class="visually-hidden"></label>
       </div>
-      <p class="muted small">${ui.importMessage ? esc(ui.importMessage) : 'Cards are saved in this browser. Export them now and then as a backup. Files exported from the iOS app can be imported here.'}</p>
+      <p class="muted small">${ui.importMessage ? esc(ui.importMessage) : 'Cards are saved to your account and work offline. Files exported from the iOS app can be imported here.'}</p>
     </section>
     <section>
       <h2 class="section">About</h2>
@@ -617,6 +729,11 @@ document.addEventListener('click', (ev) => {
 
     case 'appearance': pref.appearance = el.dataset.v; applyTheme(); render(); break;
     case 'export': exportCards(); break;
+    case 'sync-now': store.refresh().then(render); break;
+    case 'sign-out':
+      if (confirm('Sign out? Your cards stay in your account.')) auth.signOut();
+      break;
+    case 'auth-mode': ui.authMode = el.dataset.mode; ui.authError = ''; ui.authInfo = ''; render(); document.getElementById('auth-email')?.focus(); break;
     default: break;
   }
 });
@@ -643,6 +760,7 @@ document.addEventListener('submit', (ev) => {
   const form = ev.target.closest('[data-form]');
   if (!form) return;
   ev.preventDefault();
+  if (form.dataset.form === 'auth') { if (!ui.authBusy) submitAuth(form); return; }
   const name = form.elements.name.value.trim();
   if (!name) return;
   if (form.dataset.form === 'add-cat') store.categoryNamed(name); else store.labelNamed(name);
@@ -650,6 +768,7 @@ document.addEventListener('submit', (ev) => {
   document.querySelector(`[data-form="${form.dataset.form}"] input`)?.focus();
 });
 
+let nameTimer;
 document.addEventListener('input', (ev) => {
   const t = ev.target;
   switch (t.id) {
@@ -670,6 +789,8 @@ document.addEventListener('input', (ev) => {
       pref.name = t.value;
       const initials = t.value.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
       document.getElementById('avatar').textContent = initials || '?';
+      clearTimeout(nameTimer);
+      nameTimer = setTimeout(() => auth.saveName(t.value.trim()).catch(() => {}), 800);
       break;
     }
     default: break;
@@ -719,10 +840,69 @@ systemDark.addEventListener('change', () => { applyTheme(); render(); });
 
 // MARK: Start
 
-store.load();
-applyTheme();
-if (!location.hash) history.replaceState(null, '', '#/library');
-render();
+store.onSyncChange(() => {
+  const el = document.getElementById('sync-status');
+  if (el) el.textContent = syncText();
+});
+
+const editing = () => ['edit', 'new'].includes(route().name);
+
+let opening = null;
+async function startSession(session) {
+  const userChanged = session?.user?.id !== ui.session?.user?.id;
+  ui.session = session;
+  if (!session) {
+    store.close();
+    ui.editor = null;
+    ui.drafts = [];
+    render();
+    return;
+  }
+  if (!userChanged) return;
+  const name = session.user.user_metadata?.name;
+  if (name) pref.name = name;
+  ui.booting = true;
+  render();
+  opening = store.open(auth.client, session.user.id);
+  await opening;
+  opening = null;
+  ui.booting = false;
+  ui.authError = '';
+  ui.authInfo = '';
+  render();
+}
+
+// Pick up edits made on other devices when the app comes back to the front.
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !ui.session || ui.recovery) return;
+  await store.refresh();
+  if (!editing()) render();
+});
+window.addEventListener('online', () => { if (ui.session) store.syncNow(); });
+
+async function start() {
+  applyTheme();
+  if (!location.hash || location.hash.startsWith('#access_token')) history.replaceState(null, '', `${location.pathname}#/library`);
+  if (!auth.configured) { ui.booting = false; render(); return; }
+  render();
+  auth.client.auth.onAuthStateChange((event, session) => {
+    // Supabase must not be called from inside this callback, so react on the next tick.
+    setTimeout(() => {
+      if (event === 'PASSWORD_RECOVERY') ui.recovery = true;
+      startSession(session);
+      if (event === 'PASSWORD_RECOVERY') render();
+    }, 0);
+  });
+  const { data } = await auth.client.auth.getSession();
+  // Drop ?code= from confirmation and reset links once Supabase has used it.
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+  if (data.session) await startSession(data.session);
+  if (opening) await opening;
+  ui.booting = false;
+  render();
+}
+
+start();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});

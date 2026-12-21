@@ -4,7 +4,8 @@ import {
 } from './logic.js';
 import * as store from './store.js';
 import { db } from './store.js';
-import { PROVIDERS, settings, generate } from './ai.js';
+import { PROVIDERS, settings, generate, prepareImage } from './ai.js';
+import * as freeAI from './free.js';
 import * as auth from './auth.js';
 
 // MARK: Preferences (not secret, plain localStorage)
@@ -132,6 +133,10 @@ const ui = {
   aiError: '',
   drafts: [],
   importMessage: '',
+  admin: null, // dashboard data
+  adminError: '',
+  adminInfo: '',
+  adminBusy: false,
   booting: true,
   session: null,
   recovery: false, // arrived from a password reset email
@@ -145,8 +150,8 @@ const ui = {
 const view = document.getElementById('view');
 
 /** Screens that iOS opens as a sheet over the tabs. */
-const SHEETS = ['edit', 'new', 'settings', 'account', 'token'];
-const PARENT_TAB = { card: 'library', edit: 'library', new: 'library', review: 'ai', account: 'settings', token: 'settings' };
+const SHEETS = ['edit', 'new', 'settings', 'account', 'token', 'admin'];
+const PARENT_TAB = { card: 'library', edit: 'library', new: 'library', review: 'ai', account: 'settings', token: 'settings', admin: 'settings' };
 
 function route() {
   const [, name = 'library', id] = location.hash.split('/');
@@ -168,7 +173,7 @@ function render() {
     a.classList.toggle('active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  const screens = { library, card: cardDetail, edit: editor, new: editor, search, ai, review, labels, settings: settingsView, account, token: tokenScreen };
+  const screens = { library, card: cardDetail, edit: editor, new: editor, search, ai, review, labels, settings: settingsView, account, token: tokenScreen, admin };
   view.innerHTML = (screens[name] || library)(id);
   document.title = `Kartei · ${document.querySelector('#view h1')?.textContent || ''}`;
 }
@@ -493,12 +498,24 @@ function tokenScreen() {
   return `${header('API token', { back: '#/settings' })}<div class="narrow stack">${tokenSection()}</div>`;
 }
 
+/** People without any key of their own use the shared one, when the admin turned it on. */
+const usesFree = () => freeAI.free.enabled && !settings.hasAnyToken();
+
+function freeSection() {
+  const { left, limit } = freeAI.free;
+  return `<section class="card stack">
+    <div class="row-between"><h2 class="title">Free AI</h2><span class="badge ok">${icon(I.check, 14)} Included</span></div>
+    <p>${left ? `${left} of ${limit} free ${limit === 1 ? 'photo' : 'photos'} left today.` : 'No free photos left today. Try again tomorrow, or use your own API key.'}</p>
+    <p class="muted small">The free model may keep your photos for training, so avoid private documents. <a class="text-link" href="#/token">Use my own API key</a></p>
+  </section>`;
+}
+
 function ai() {
-  const ready = ui.aiFile && settings.token() && !ui.aiLoading;
+  const ready = ui.aiFile && !ui.aiLoading && (usesFree() ? freeAI.free.left > 0 : settings.token());
   return `${header('Create with AI')}
   <div class="narrow stack">
     <p class="muted intro">Upload a photo and the AI creates the cards with formatting, categories, labels and date.</p>
-    ${tokenSection()}
+    ${usesFree() ? freeSection() : tokenSection()}
     <section class="card stack">
       <h2 class="title">Photo</h2>
       <label class="drop">
@@ -559,7 +576,8 @@ async function runGenerate() {
   ui.aiError = '';
   render();
   try {
-    const cards = await generate(ui.aiFile, { autoMeta: pref.autoMeta, highlight: pref.highlight });
+    const options = { autoMeta: pref.autoMeta, highlight: pref.highlight };
+    const cards = usesFree() ? await freeAI.generateFree(await prepareImage(ui.aiFile), options) : await generate(ui.aiFile, options);
     ui.drafts = cards.map((c) => ({ ...c, include: true }));
     ui.aiLoading = false;
     go('#/review');
@@ -718,6 +736,10 @@ function settingsView() {
       <h2 class="section">Learning</h2>
       <div class="list"><div class="list-row"><span class="grow">Learning language</span><span class="muted">German</span></div></div>
     </section>
+    ${freeAI.free.admin ? `<section>
+      <h2 class="section">Admin</h2>
+      <div class="list"><a class="list-row" href="#/admin"><span class="grow">Dashboard</span><span class="chevron">${icon(I.chevron, 16)}</span></a></div>
+    </section>` : ''}
     <section>
       <h2 class="section">Data</h2>
       <div class="list">
@@ -751,6 +773,79 @@ function account() {
     </section>
   </div>`;
 }
+
+// MARK: Admin dashboard (the server checks the role on every call; hiding it here is only cosmetic)
+
+function admin() {
+  const head = header('Dashboard', { back: '#/settings' });
+  if (!freeAI.free.admin) return `${head}<p class="empty">This page is only for admins.</p>`;
+  const a = ui.admin;
+  if (!a) return `${head}${ui.adminError ? `<p class="error" role="alert">${esc(ui.adminError)}</p>` : '<p class="empty">Loading…</p>'}`;
+  const stat = (value, label) => `<div class="card stat"><strong>${value}</strong><span class="muted small">${label}</span></div>`;
+  return `${head}
+  <div class="narrow stack">
+    <div class="stats">
+      ${stat(a.users, a.users === 1 ? 'user' : 'users')}${stat(a.cards, a.cards === 1 ? 'card' : 'cards')}
+      ${stat(`${a.today} / ${a.total_limit}`, 'free photos today')}${stat(a.week, 'free photos in 7 days')}
+    </div>
+    <form class="stack" data-form="admin" novalidate>
+      <section>
+        <h2 class="section">Free AI for users without a key</h2>
+        <div class="list divided">
+          ${toggle('admin-enabled', 'Free AI', a.enabled, a.key_hint ? 'New users can create cards without an API key' : 'Add a key first')}
+        </div>
+      </section>
+      <section class="card stack">
+        <div class="row-between"><h2 class="title">OpenRouter key</h2>
+          ${a.key_hint ? `<span class="badge ok">${icon(I.check, 14)} Ends in ${esc(a.key_hint)}</span>` : ''}</div>
+        <input class="field" type="password" name="key" placeholder="${a.key_hint ? 'Paste a new key to replace it' : 'sk-or-v1-…'}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="OpenRouter key">
+        <p class="muted small">Stored on the server. Nobody can read it here again, not even you.</p>
+        ${a.key_hint ? '<button type="button" class="btn danger-text" data-act="admin-remove-key">Remove key</button>' : ''}
+      </section>
+      <section class="card stack">
+        <label class="section" for="admin-model">Model (must end in :free)</label>
+        <input id="admin-model" class="field" name="model" value="${esc(a.model)}" autocapitalize="off" spellcheck="false">
+        <label class="section" for="admin-daily">Photos per person and day</label>
+        <input id="admin-daily" class="field" name="daily" type="number" inputmode="numeric" min="1" max="1000" value="${a.daily_limit}">
+        <label class="section" for="admin-total">Photos for everyone per day</label>
+        <input id="admin-total" class="field" name="total" type="number" inputmode="numeric" min="1" max="1000" value="${a.total_limit}">
+        <p class="muted small">OpenRouter allows 50 free requests a day per account, shared by everyone. Days start at midnight UTC.</p>
+      </section>
+      ${ui.adminError ? `<p class="error" role="alert">${esc(ui.adminError)}</p>` : ''}
+      ${ui.adminInfo ? `<p class="notice" role="status">${esc(ui.adminInfo)}</p>` : ''}
+      <button class="btn primary large" ${ui.adminBusy ? 'disabled' : ''}>Save</button>
+    </form>
+  </div>`;
+}
+
+/** Runs an admin call and shows its result. */
+async function runAdmin(work, info = '') {
+  ui.adminBusy = true;
+  ui.adminError = '';
+  ui.adminInfo = '';
+  try {
+    ui.admin = await work();
+    ui.adminInfo = info;
+    await freeAI.loadFree();
+  } catch (e) {
+    ui.adminError = e.message;
+  }
+  ui.adminBusy = false;
+  if (route().name === 'admin') render();
+}
+
+function submitAdmin(form) {
+  const f = form.elements;
+  const key = f.key.value.trim();
+  const values = {
+    key, model: f.model.value.trim(), dailyLimit: Number(f.daily.value), totalLimit: Number(f.total.value),
+    enabled: document.getElementById('admin-enabled').checked,
+  };
+  if (values.enabled && !key && !ui.admin.key_hint) { ui.adminError = 'Add an OpenRouter key before turning free AI on.'; render(); return; }
+  runAdmin(() => freeAI.saveAdmin(values), 'Saved.');
+}
+
+const openAdmin = () => { if (route().name === 'admin' && freeAI.free.admin) runAdmin(freeAI.loadAdmin); };
 
 function exportCards() {
   const blob = new Blob([store.exportJSON()], { type: 'application/json' });
@@ -812,6 +907,9 @@ document.addEventListener('click', (ev) => {
 
     case 'appearance': pref.appearance = el.dataset.v; applyTheme(); render(); break;
     case 'export': exportCards(); break;
+    case 'admin-remove-key':
+      confirmDelete('Remove the key?', 'Free AI stops for everyone.', 'Remove').then((ok) => { if (ok) runAdmin(freeAI.removeKey, 'Key removed.'); });
+      break;
     case 'sync-now': store.refresh().then(render); break;
     case 'sign-out':
       confirmDelete('Sign out?', 'Your cards stay in your account.', 'Sign out').then((ok) => { if (ok) auth.signOut(); });
@@ -844,6 +942,7 @@ document.addEventListener('submit', (ev) => {
   if (!form) return;
   ev.preventDefault();
   if (form.dataset.form === 'auth') { if (!ui.authBusy) submitAuth(form); return; }
+  if (form.dataset.form === 'admin') { if (!ui.adminBusy) submitAdmin(form); return; }
   const name = form.elements.name.value.trim();
   if (!name) return;
   if (form.dataset.form === 'add-cat') store.categoryNamed(name); else store.labelNamed(name);
@@ -914,9 +1013,11 @@ window.addEventListener('hashchange', () => {
   const { name } = route();
   if (name !== 'edit' && name !== 'new') ui.editor = null;
   if (name !== 'card') ui.showTranslation = false;
+  if (name !== 'admin') { ui.admin = null; ui.adminError = ''; ui.adminInfo = ''; }
   render();
   view.scrollTop = 0;
   window.scrollTo(0, 0);
+  openAdmin();
 });
 
 systemDark.addEventListener('change', () => { applyTheme(); render(); });
@@ -937,6 +1038,8 @@ async function startSession(session) {
   ui.session = session;
   if (!session) {
     store.close();
+    freeAI.resetFree();
+    ui.admin = null;
     ui.editor = null;
     ui.drafts = [];
     render();
@@ -948,12 +1051,13 @@ async function startSession(session) {
   ui.booting = true;
   render();
   opening = store.open(auth.client, session.user.id);
-  await opening;
+  await Promise.all([opening, freeAI.loadFree()]);
   opening = null;
   ui.booting = false;
   ui.authError = '';
   ui.authInfo = '';
   render();
+  openAdmin();
 }
 
 // Pick up edits made on other devices when the app comes back to the front.

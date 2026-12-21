@@ -339,6 +339,13 @@ section > .section, .settings .section { padding-left: 16px; }
 [data-theme='dark'] .segmented button.on { background: #6E6D70; }
 .segmented button.on { background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / .12); font-weight: 600; }
 
+/* MARK: Admin */
+
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 900px) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat strong { font-size: 24px; font-weight: 700; }
+
 /* MARK: Create with AI */
 
 .drop {

@@ -149,3 +149,11 @@ test('explains OpenRouter failures and keeps other messages', () => {
   assert.equal(failureMessage('openrouter', 500, body), 'Provider returned error');
   assert.equal(failureMessage('openai', 429, body), 'Provider returned error');
 });
+
+test('the server uses the same prompt as the app', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../supabase/functions/free-ai/index.ts', import.meta.url), 'utf8');
+  const body = src.match(/function aiPrompt\(autoMeta: boolean, highlight: boolean\): string \{([\s\S]*?)\n\}/)[1];
+  const server = new Function('autoMeta', 'highlight', body);
+  for (const a of [true, false]) for (const h of [true, false]) assert.equal(server(a, h), aiPrompt(a, h));
+});

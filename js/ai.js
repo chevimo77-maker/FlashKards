@@ -16,6 +16,8 @@ export const settings = {
   model(provider = settings.provider) { return localStorage.getItem(`kartei.${provider}Model`) || DEFAULT_MODELS[provider]; },
   setModel(value, provider = settings.provider) { localStorage.setItem(`kartei.${provider}Model`, value.trim()); },
   token(provider = settings.provider) { return localStorage.getItem(tokenKey(provider)) || ''; },
+  /** Whether the user saved a key for any provider. */
+  hasAnyToken: () => Object.keys(PROVIDERS).some((p) => settings.token(p)),
   setToken(value, provider = settings.provider) {
     if (value) localStorage.setItem(tokenKey(provider), value.trim());
     else localStorage.removeItem(tokenKey(provider));

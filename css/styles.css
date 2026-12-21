@@ -418,7 +418,7 @@ label.btn { cursor: pointer; }
     position: sticky; inset: 0 auto auto 0; height: 100vh; flex-direction: column; gap: 4px;
     max-width: none; margin: 0; border-radius: 0; box-shadow: none; padding: 28px 14px; border-width: 0; border-right: 1px solid var(--line); background: var(--surface);
   }
-  .tabs .brand { display: block !important; font-size: 24px; font-weight: 700; padding: 0 12px 20px; letter-spacing: -0.02em; }
+  .tabs .brand { display: flex !important; align-items: center; gap: 10px; font-size: 24px; font-weight: 700; padding: 0 8px 20px; letter-spacing: -0.02em; }
   .tabs a, .tabs a[data-tab='ai'] { flex: none; border-radius: 12px; font-weight: 500; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 12px; min-height: 48px; font-size: 15px; color: var(--ink); }
   .tabs a:hover { background: var(--chip); }
   .tabs a.active { background: var(--tint); color: var(--tint-ink); font-weight: 600; }

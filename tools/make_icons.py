@@ -20,6 +20,10 @@ def icon(size, maskable):
         row = bytearray([0])
         for x in range(size):
             # 4x supersampling for smooth edges
+            d = min(seg_dist((x + 0.5) / s, (y + 0.5) / s, *a, *b) for a, b in segs) - w / 2
+            if abs(d) > 1 / s:  # far from an edge: no smoothing needed
+                row += bytes(bg if d > 0 else fg)
+                continue
             hits = 0
             for sy in (0.125, 0.375, 0.625, 0.875):
                 for sx in (0.125, 0.375, 0.625, 0.875):
@@ -39,3 +43,5 @@ out = sys.argv[1]
 for name, size, maskable in [('icon-192.png', 192, False), ('icon-512.png', 512, False),
                              ('maskable-512.png', 512, True), ('apple-touch-icon.png', 180, False)]:
     open(f'{out}/{name}', 'wb').write(icon(size, maskable))
+if len(sys.argv) > 2:  # the iOS app uses the same icon
+    open(sys.argv[2], 'wb').write(icon(1024, False))

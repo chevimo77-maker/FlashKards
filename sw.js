@@ -1,6 +1,6 @@
-// Offline support: the app shell is cached on install; fonts are cached the first time they load.
+// Offline support: the app shell is cached on install.
 // Bump VERSION whenever a shell file changes so phones pick up the new version.
-const VERSION = 'kartei-v3';
+const VERSION = 'kartei-v4';
 const SHELL = [
   './', './index.html', './css/styles.css', './js/app.js', './js/logic.js', './js/store.js', './js/ai.js', './js/auth.js', './js/config.js',
   './vendor/supabase-2.120.0.js',
@@ -32,12 +32,5 @@ self.addEventListener('fetch', (e) => {
         return res;
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))));
-  } else if (url.hostname.endsWith('googleapis.com') || url.hostname.endsWith('gstatic.com')) {
-    // Fonts: cache first.
-    e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
-      const copy = res.clone();
-      caches.open(VERSION).then((c) => c.put(e.request, copy));
-      return res;
-    })));
   }
 });

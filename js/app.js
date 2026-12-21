@@ -33,21 +33,28 @@ function applyTheme() {
 
 // MARK: Icons
 
-const icon = (path, size = 22) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+// Drawn for this app in the style of the iOS version: solid tab icons, thin line icons for controls.
+const SOLID = ['library', 'sparkles', 'tag'];
+const icon = (path, size = 22) => (SOLID.some((k) => I[k] === path)
+  ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${path}</svg>`
+  : `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`);
 const I = {
-  library: '<path d="M4 19V5"/><path d="M8 19V5"/><path d="M12 19V7l4-2 4 14-4 1z"/>',
-  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-  sparkles: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
-  tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  library: '<path fill-rule="evenodd" d="M3.2 4.5h2.6a1 1 0 0 1 1 1v13.8a1 1 0 0 1-1 1H3.2a1 1 0 0 1-1-1V5.500a1 1 0 0 1 1-1z"/><path fill-rule="evenodd" d="M8.9 6.500h2.600a1 1 0 0 1 1 1v11.800a1 1 0 0 1-1 1H8.900a1 1 0 0 1-1-1V7.500a1 1 0 0 1 1-1zm-.1 3v1.300h2.800V9.500zm0 6.500v1.300h2.800V16z"/><path d="m14.5 4.3 2.5-.5a1 1 0 0 1 1.2.8l2.9 14.200a1 1 0 0 1-.8 1.200l-2.5.5a1 1 0 0 1-1.2-.8L13.7 5.500a1 1 0 0 1 .8-1.200z"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.8"/><path d="m20.5 20.5-5-5"/>',
+  sparkles: '<path d="M13.6 5.800c.5 4.2 2 5.9 6.4 6.4-4.4.5-5.9 2.2-6.4 6.4-.5-4.2-2-5.9-6.4-6.4 4.4-.5 5.9-2.2 6.4-6.400z"/><path d="M6.2 3.500c.3 2.3 1 3.1 3.3 3.4-2.3.3-3 1.1-3.3 3.4-.3-2.3-1-3.1-3.3-3.4 2.3-.3 3-1.1 3.3-3.400z"/><path d="M6.8 15.200c.2 1.9.8 2.5 2.7 2.7-1.9.2-2.5.9-2.7 2.7-.2-1.8-.8-2.5-2.7-2.7 1.9-.2 2.5-.8 2.7-2.700z"/>',
+  tag: '<path fill-rule="evenodd" d="M13.7 3h5.600A1.7 1.7 0 0 1 21 4.700v5.600c0 .7-.3 1.3-.8 1.800l-8.3 8.300a2.3 2.3 0 0 1-3.3 0l-5-5a2.3 2.3 0 0 1 0-3.300l8.3-8.300c.5-.5 1.1-.8 1.8-.8zm3.5 5.200a1.4 1.4 0 1 0 0-2.8 1.4 1.4 0 0 0 0 2.800z"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   back: '<path d="m15 18-6-6 6-6"/>',
-  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+ pencil: '<path d="m4 20 1.100-4L17 4.100a1.6 1.6 0 0 1 2.3 0l.6.600a1.6 1.6 0 0 1 0 2.300L8 18.900z"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
-  trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
+  chevron: '<path d="m9 5 7 7-7 7"/>',
+  updown: '<path d="m7 9 5-5 5 5M7 15l5 5 5-5"/>',
+  download: '<path d="M8.5 9H6.5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2"/><path d="M12 3v12M8.5 11.5 12 15l3.5-3.5"/>',
+  upload: '<path d="M8.5 9H6.5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2"/><path d="M12 15V3M8.5 6.5 12 3l3.5 3.5"/>',
+  clear: '<circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="m8.5 8.5 7 7M15.5 8.5l-7 7" stroke="var(--surface)"/>',
   camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
-  photo: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+  photo: '<path d="M5 16.5H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1"/><rect x="6" y="8" width="16" height="12.5" rx="2"/><circle cx="11" cy="12.5" r="1.3"/><path d="m7 19 4-3.5 2.5 2 4-4 4 4"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
 };
 
@@ -87,14 +94,22 @@ function chipsFor(c, withDate = true) {
   return `<div class="flow">${cats.join('')}${labs.join('')}${date}</div>`;
 }
 
-const fullDate = (iso) => new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+const fullDate = (iso) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('en-US', { dateStyle: 'medium' })} at ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+};
 
-function header(title, { back, actions = '' } = {}) {
-  const backBtn = back
-    ? `<a class="icon-btn" href="${back}" aria-label="Back">${icon(I.back)}</a>`
-    : '';
-  return `<header class="bar${back ? ' inline' : ''}">
-    ${backBtn}<h1>${esc(title)}</h1><div class="actions">${actions}</div></header>`;
+/**
+ * Top of a screen, as on iOS. Main screens: a floating button group with the large title below it.
+ * With `back`, `left` or `inline`: a centered title between round buttons.
+ */
+function header(title, { back, left = '', actions = '', inline = false } = {}) {
+  if (!back && !left && !inline) {
+    return `<header class="bar large">${actions ? `<div class="actions glass">${actions}</div>` : ''}</header>
+      <h1 class="large-title">${esc(title)}</h1>`;
+  }
+  const start = back ? `<a class="round glass" href="${back}" aria-label="Back">${icon(I.back, 24)}</a>` : left;
+  return `<header class="bar inline"><div class="side">${start}</div><h1>${esc(title)}</h1><div class="side end">${actions}</div></header>`;
 }
 
 const toggle = (id, label, checked, hint = '', disabled = false) => `
@@ -129,6 +144,10 @@ const ui = {
 
 const view = document.getElementById('view');
 
+/** Screens that iOS opens as a sheet over the tabs. */
+const SHEETS = ['edit', 'new', 'settings', 'account', 'token'];
+const PARENT_TAB = { card: 'library', edit: 'library', new: 'library', review: 'ai', account: 'settings', token: 'settings' };
+
 function route() {
   const [, name = 'library', id] = location.hash.split('/');
   return { name, id };
@@ -143,12 +162,13 @@ function render() {
     return;
   }
   const { name, id } = route();
+  document.body.classList.toggle('sheet', SHEETS.includes(name));
   document.querySelectorAll('.tabs a').forEach((a) => {
-    const on = a.dataset.tab === name || (name === 'card' && a.dataset.tab === 'library');
+    const on = a.dataset.tab === name || a.dataset.tab === PARENT_TAB[name];
     a.classList.toggle('active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  const screens = { library, card: cardDetail, edit: editor, new: editor, search, ai, review, labels, settings: settingsView };
+  const screens = { library, card: cardDetail, edit: editor, new: editor, search, ai, review, labels, settings: settingsView, account, token: tokenScreen };
   view.innerHTML = (screens[name] || library)(id);
   document.title = `Kartei · ${document.querySelector('#view h1')?.textContent || ''}`;
 }
@@ -182,22 +202,23 @@ function authScreen() {
         autocomplete="${mode === 'signin' ? 'current-password' : 'new-password'}">
       ${mode === 'signin' ? '' : '<p class="muted small">At least 6 characters.</p>'}`;
   const links = {
-    signin: `<button type="button" class="link-btn" data-act="auth-mode" data-mode="reset">Forgot password?</button>
-      <p class="muted small">No account yet? <button type="button" class="link-btn" data-act="auth-mode" data-mode="signup">Create one</button></p>`,
-    signup: '<p class="muted small">Already have an account? <button type="button" class="link-btn" data-act="auth-mode" data-mode="signin">Sign in</button></p>',
+    signin: `<button type="button" class="link-btn" data-act="auth-mode" data-mode="reset">Forgot password?</button>`,
+    signup: '',
     reset: '<button type="button" class="link-btn" data-act="auth-mode" data-mode="signin">Back to sign in</button>',
     recovery: '',
   }[mode];
   return `<div class="auth">
     <div class="auth-brand"><img src="icons/icon-192.png" alt="" width="56" height="56"> Kartei</div>
     <form class="card stack auth-form" data-form="auth" data-mode="${mode}" novalidate>
+      ${mode === 'signin' || mode === 'signup' ? `<div class="segmented" role="tablist" aria-label="Mode">
+        ${[['signin', 'Sign in'], ['signup', 'Create account']].map(([m, t]) => `<button type="button" role="tab" aria-selected="${mode === m}" class="${mode === m ? 'on' : ''}" data-act="auth-mode" data-mode="${m}">${t}</button>`).join('')}</div>` : ''}
       <div><h1 class="title big">${copy.title}</h1><p class="muted small">${copy.sub}</p></div>
       <div class="stack tight">${email}${password}</div>
       ${ui.authError ? `<p class="error" role="alert">${esc(ui.authError)}</p>` : ''}
       ${ui.authInfo ? `<p class="notice" role="status">${esc(ui.authInfo)}</p>` : ''}
       <button class="btn primary large" ${ui.authBusy ? 'disabled' : ''}>
         ${ui.authBusy ? '<span class="spinner" aria-hidden="true"></span>' : ''}${copy.button}</button>
-      <div class="auth-links">${links}</div>
+      ${links ? `<div class="auth-links">${links}</div>` : ''}
     </form>
   </div>`;
 }
@@ -237,10 +258,10 @@ async function submitAuth(form) {
 
 function syncText() {
   const s = store.sync;
-  if (s.status === 'syncing' || s.status === 'pending') return 'Saving…';
-  if (s.status === 'offline') return 'Offline. Changes are saved on this device and sync when you are back online.';
-  if (s.status === 'error') return `Sync problem: ${s.error}`;
-  return 'All changes saved to your account.';
+  if (s.status === 'syncing' || s.status === 'pending') return 'Syncing…';
+  if (s.status === 'offline') return 'Offline';
+  if (s.status === 'error') return 'Failed';
+  return 'Up to date';
 }
 
 // MARK: Library
@@ -252,8 +273,8 @@ function library() {
   const filterChip = (id, name) =>
     `<button class="pill${ui.filter === id ? ' active' : ''}" data-act="filter" data-id="${id ?? ''}">${esc(name)}</button>`;
   return `${header('Library', {
-    actions: `<a class="icon-btn only-mobile" href="#/settings" aria-label="Settings">${icon(I.gear)}</a>
-              <a class="icon-btn accent" href="#/new" aria-label="New card">${icon(I.plus)}</a>`,
+    actions: `<a class="icon-btn only-mobile" href="#/settings" aria-label="Settings">${icon(I.gear, 25)}</a>
+              <a class="icon-btn" href="#/new" aria-label="New card">${icon(I.plus, 25)}</a>`,
   })}
   <div class="scroller"><div class="pills">${filterChip(null, 'All')}${cats.map((c) => filterChip(c.id, c.name)).join('')}</div></div>
   <p class="muted small">Sorted by creation date</p>
@@ -276,7 +297,7 @@ function cardDetail(id) {
   const labs = c.labels.map(store.label).filter(Boolean);
   return `${header('Card', {
     back: '#/library',
-    actions: `<a class="icon-btn" href="#/edit/${c.id}" aria-label="Edit">${icon(I.pencil)}</a>`,
+    actions: `<a class="round glass accent" href="#/edit/${c.id}" aria-label="Edit">${icon(I.pencil, 23)}</a>`,
   })}
   <div class="narrow stack">
     <section class="card stack">
@@ -317,8 +338,8 @@ function editor(id) {
   if (e.id && !c) return `${header('Edit card', { back: '#/library' })}<p class="empty">This card no longer exists.</p>`;
   const back = e.id ? `#/card/${e.id}` : '#/library';
   return `${header(e.id ? 'Edit card' : 'New card', {
-    back,
-    actions: `<button class="btn small primary" data-act="save-card" ${e.german.trim() ? '' : 'disabled'} id="save-card">Save</button>`,
+    left: `<a class="pill-btn glass" href="${back}">Cancel</a>`,
+    actions: `<button class="pill-btn glass strong" data-act="save-card" ${e.german.trim() ? '' : 'disabled'} id="save-card">Save</button>`,
   })}
   <div class="narrow stack editor">
     <section class="card stack">
@@ -431,6 +452,7 @@ function search() {
   <label class="searchbox">
     ${icon(I.search, 20)}
     <input id="q" type="search" placeholder="Search all cards" value="${esc(ui.query)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search all cards">
+    <button type="button" class="icon-btn" data-act="clear-search" id="clear-search" aria-label="Clear search" ${ui.query ? '' : 'hidden'}>${icon(I.clear, 20)}</button>
   </label>
   <div class="scroller"><div class="pills">${SCOPES.map((s) => `<button class="pill${ui.scope === s ? ' active' : ''}" data-act="scope" data-s="${s}">${s}</button>`).join('')}</div></div>
   <div id="results">${resultsHTML()}</div>`;
@@ -459,20 +481,22 @@ function tokenSection() {
       <h2 class="title">Connection</h2>
       ${token ? `<span class="badge ok">${icon(I.check, 14)} Connected</span>` : ''}
     </div>
-    <label class="select-row"><span>Provider</span>
-      <select id="provider">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === provider ? 'selected' : ''}>${v}</option>`).join('')}</select>
-    </label>
-    <input id="token" class="field" type="password" placeholder="${PROVIDERS[provider]} API token" value="${esc(token)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API token">
+    <p class="muted small">Provider: ${PROVIDERS[provider]}</p>
+    <input id="token" class="field" type="password" placeholder="API token" value="${esc(token)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API token">
     ${provider === 'openai' ? `<input id="openai-model" class="field" placeholder="Model" value="${esc(settings.openaiModel)}" autocapitalize="off" spellcheck="false" aria-label="OpenAI model">` : ''}
     <p class="muted small">The token is stored only in this browser on this device and is sent only to ${PROVIDERS[provider]}.</p>
   </section>`;
+}
+
+function tokenScreen() {
+  return `${header('API token', { back: '#/settings' })}<div class="narrow stack">${tokenSection()}</div>`;
 }
 
 function ai() {
   const ready = ui.aiFile && settings.token() && !ui.aiLoading;
   return `${header('Create with AI')}
   <div class="narrow stack">
-    <p class="muted">Upload a photo and the AI creates the cards with formatting, categories, labels and date.</p>
+    <p class="muted intro">Upload a photo and the AI creates the cards with formatting, categories, labels and date.</p>
     ${tokenSection()}
     <section class="card stack">
       <h2 class="title">Photo</h2>
@@ -575,8 +599,7 @@ function labels() {
             <span class="dot" style="background:#${c.colorHex}"></span>
             <span class="grow name">${esc(c.name)}</span>
             <span class="muted small">${store.countIn('categories', c.id)}</span>
-            <button class="icon-btn" data-act="rename-cat" data-id="${c.id}" aria-label="Rename category ${esc(c.name)}">${icon(I.pencil, 18)}</button>
-            <button class="icon-btn" data-act="delete-cat" data-id="${c.id}" aria-label="Delete category ${esc(c.name)}">${icon(I.trash, 18)}</button>
+            <button class="icon-btn" data-act="rename-cat" data-id="${c.id}" aria-label="Edit category ${esc(c.name)}">${icon(I.pencil, 20)}</button>
           </div>`).join('')}
         <form class="list-row" data-form="add-cat">
           <input class="bare grow" name="name" placeholder="New category" aria-label="New category" autocomplete="off">
@@ -586,31 +609,64 @@ function labels() {
     </section>
     <section>
       <h2 class="section">Labels</h2>
-      <div class="list padded">
-        <div class="flow">${labs.map((l) => `
+      <div class="list">
+        <div class="flow label-chips">${labs.map((l) => `
           <span class="chip label removable">
             <button class="chip-name" data-act="rename-label" data-id="${l.id}" aria-label="Rename label ${esc(l.name)}">${esc(l.name)}</button>
             ${removeBtn('delete-label', l.id, l.name)}
           </span>`).join('') || '<span class="muted small">No labels yet.</span>'}</div>
-        <form class="inline-add" data-form="add-label">
-          <input class="field" name="name" placeholder="New label" aria-label="New label" autocomplete="off">
-          <button class="btn small primary">Add</button>
+        <form class="list-row" data-form="add-label">
+          <input class="bare grow" name="name" placeholder="New label" aria-label="New label" autocomplete="off">
+          <button class="link-btn">Add</button>
         </form>
       </div>
-      <p class="muted small">A card can have several categories and several labels. Tap a label to rename it.</p>
+      <p class="footnote">A card can have several categories and several labels. Tap a label to rename it.</p>
     </section>
   </div>`;
 }
 
-function rename(item, kind) {
-  const name = prompt(`Rename ${kind}`, item.name)?.trim();
-  if (!name || name === item.name) return;
-  const list = kind === 'category' ? db.categories : db.labels;
-  if (list.some((x) => x !== item && x.name.toLowerCase() === name.toLowerCase())) {
-    alert(`A ${kind} called “${name}” already exists.`);
+/**
+ * An iOS-style alert. Resolves with { action, text }; action is 'cancel' when it is dismissed.
+ * `buttons`: [{ action, label, style }], style '' | 'strong' | 'danger'.
+ */
+function ask({ title, message = '', input = null, buttons }) {
+  const box = document.getElementById('alert');
+  box.innerHTML = `<form method="dialog">
+    <h2 id="alert-title">${esc(title)}</h2>
+    ${message ? `<p>${esc(message)}</p>` : ''}
+    ${input != null ? `<input class="field" name="text" value="${esc(input)}" aria-label="Name" autocomplete="off">` : ''}
+    <div class="alert-actions${buttons.length > 1 ? ' two' : ''}">
+      ${buttons.map((b) => `<button value="${b.action}" class="${b.style || ''}">${esc(b.label)}</button>`).join('')}
+      <button value="cancel" formnovalidate>Cancel</button>
+    </div></form>`;
+  box.returnValue = 'cancel';
+  box.showModal();
+  box.querySelector('input')?.select();
+  return new Promise((resolve) => {
+    box.addEventListener('close', () => {
+      resolve({ action: box.returnValue || 'cancel', text: box.querySelector('input')?.value.trim() ?? '' });
+    }, { once: true });
+  });
+}
+
+const confirmDelete = async (title, message = '', label = 'Delete') =>
+  (await ask({ title, message, buttons: [{ action: 'ok', label, style: 'danger' }] })).action === 'ok';
+
+async function editMeta(item, kind) {
+  const buttons = [{ action: 'save', label: 'Save', style: 'strong' }];
+  if (kind === 'category') buttons.push({ action: 'delete', label: 'Delete', style: 'danger' });
+  const { action, text } = await ask({ title: `Rename ${kind}`, input: item.name, buttons });
+  if (action === 'delete') {
+    if (await confirmDelete(`Delete “${item.name}”?`, 'Cards keep their other categories.')) { store.deleteCategory(item.id); persist(); }
     return;
   }
-  item.name = name;
+  if (action !== 'save' || !text || text === item.name) return;
+  const list = kind === 'category' ? db.categories : db.labels;
+  if (list.some((x) => x !== item && x.name.toLowerCase() === text.toLowerCase())) {
+    await ask({ title: 'Name already used', message: `A ${kind} called “${text}” already exists.`, buttons: [] });
+    return;
+  }
+  item.name = text;
   persist();
 }
 
@@ -619,7 +675,7 @@ function rename(item, kind) {
 function settingsView() {
   const initials = pref.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';
   const sample = splitWords('Ich habe gestern einen langen Brief geschrieben.');
-  return `${header('Settings', { back: '#/library' })}
+  return `${header('Settings', { inline: true, actions: '<a class="pill-btn glass" href="#/library">Done</a>' })}
   <div class="narrow stack">
     <section>
       <h2 class="section">Profile</h2>
@@ -632,37 +688,65 @@ function settingsView() {
     <section>
       <h2 class="section">Account</h2>
       <div class="list">
-        <div class="list-row"><span class="grow">Email</span><span class="muted ellipsis">${esc(ui.session?.user?.email ?? '')}</span></div>
-        <div class="list-row"><span class="grow small muted" id="sync-status" role="status">${esc(syncText())}</span>
-          ${store.sync.status === 'error' || store.sync.status === 'offline' ? '<button class="link-btn" data-act="sync-now">Retry</button>' : ''}</div>
-        <button class="list-row action danger" data-act="sign-out">Sign out</button>
+        <a class="list-row tall" href="#/account"><span class="grow"><span class="ellipsis">${esc(ui.session?.user?.email ?? '')}</span>
+          <span class="hint" data-sync>${esc(syncText())}</span></span><span class="chevron">${icon(I.chevron, 16)}</span></a>
       </div>
     </section>
     <section>
       <h2 class="section">Appearance</h2>
-      <div class="segmented" role="radiogroup" aria-label="Dark mode">
+      <div class="list padded"><div class="segmented" role="radiogroup" aria-label="Dark mode">
         ${['light', 'dark', 'system'].map((v) => `<button role="radio" aria-checked="${pref.appearance === v}" class="${pref.appearance === v ? 'on' : ''}" data-act="appearance" data-v="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}
-      </div>
+      </div></div>
     </section>
     <section>
       <h2 class="section">Reading</h2>
-      <div class="list padded">
+      <div class="list divided">
         ${toggle('bionic', 'Bionic reading', pref.bionic, 'Bolds the start of each word')}
         <div class="sentence" id="bionic-sample">${sentenceHTML(sample, {})}</div>
       </div>
     </section>
-    <section><h2 class="section">AI</h2>${tokenSection()}</section>
+    <section>
+      <h2 class="section">AI</h2>
+      <div class="list">
+        <a class="list-row" href="#/token"><span class="grow">API token</span>${settings.token() ? '<span class="connected">Connected</span>' : ''}<span class="chevron">${icon(I.chevron, 16)}</span></a>
+        <label class="list-row"><span class="grow">Provider</span>
+          <span class="picker"><select id="provider" aria-label="Provider">${Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}" ${k === settings.provider ? 'selected' : ''}>${v}</option>`).join('')}</select>${icon(I.updown, 16)}</span></label>
+      </div>
+    </section>
+    <section>
+      <h2 class="section">Learning</h2>
+      <div class="list"><div class="list-row"><span class="grow">Learning language</span><span class="muted">German</span></div></div>
+    </section>
     <section>
       <h2 class="section">Data</h2>
       <div class="list">
-        <button class="list-row action" data-act="export">Export cards (JSON)</button>
-        <label class="list-row action">Import cards (JSON)<input type="file" accept="application/json,.json" id="import-input" class="visually-hidden"></label>
+        <button class="list-row action" data-act="export">${icon(I.download, 22)} Export cards</button>
+        <label class="list-row action">${icon(I.upload, 22)} Import cards<input type="file" accept="application/json,.json" id="import-input" class="visually-hidden"></label>
       </div>
-      <p class="muted small">${ui.importMessage ? esc(ui.importMessage) : 'Cards are saved to your account and work offline. Files exported from the iOS app can be imported here.'}</p>
+      <p class="footnote">${ui.importMessage ? esc(ui.importMessage) : 'Cards are saved to your account and work offline. Files exported from the iOS app can be imported here.'}</p>
     </section>
     <section>
       <h2 class="section">About</h2>
       <div class="list"><div class="list-row"><span class="grow">Version</span><span class="muted">1.0 (web)</span></div></div>
+    </section>
+  </div>`;
+}
+
+function account() {
+  const failed = store.sync.status === 'error';
+  return `${header('Account', { back: '#/settings' })}
+  <div class="narrow stack">
+    <section>
+      <div class="list">
+        <div class="list-row tall"><span class="grow"><span class="hint">Signed in as</span><span class="name ellipsis">${esc(ui.session?.user?.email ?? '')}</span></span></div>
+        <div class="list-row"><span class="grow">Sync</span><span class="muted" data-sync role="status">${esc(syncText())}</span></div>
+        <button class="list-row action" data-act="sync-now">Sync now</button>
+      </div>
+      <p class="footnote error" data-sync-error>${failed ? esc(store.sync.error) : ''}</p>
+    </section>
+    <section>
+      <div class="list"><button class="list-row action danger" data-act="sign-out">Sign out</button></div>
+      <p class="footnote">Your cards stay in your account.</p>
     </section>
   </div>`;
 }
@@ -687,7 +771,7 @@ document.addEventListener('click', (ev) => {
     case 'filter': ui.filter = id || null; render(); break;
     case 'toggle-translation': ui.showTranslation = !ui.showTranslation; render(); break;
     case 'delete-card':
-      if (confirm('Delete this card? This cannot be undone.')) { store.deleteCard(id); store.save(); go('#/library'); }
+      confirmDelete('Delete this card?').then((ok) => { if (ok) { store.deleteCard(id); store.save(); go('#/library'); } });
       break;
 
     case 'select-word': e.selected = Number(el.dataset.i); refreshEditorParts(); break;
@@ -712,26 +796,24 @@ document.addEventListener('click', (ev) => {
     case 'remove-meta': e[el.dataset.field] = e[el.dataset.field].filter((x) => x !== id); render(); break;
     case 'save-card': saveEditor(); break;
 
+    case 'clear-search': ui.query = ''; render(); document.getElementById('q').focus(); break;
     case 'scope': ui.scope = el.dataset.s; render(); break;
 
     case 'generate': runGenerate(); break;
     case 'discard': ui.drafts = []; go('#/ai'); break;
     case 'save-drafts': saveDrafts(); break;
 
-    case 'rename-cat': rename(store.category(id), 'category'); break;
-    case 'delete-cat':
-      if (confirm(`Delete the category “${store.category(id).name}”? Cards keep their other categories.`)) { store.deleteCategory(id); persist(); }
-      break;
-    case 'rename-label': rename(store.label(id), 'label'); break;
+    case 'rename-cat': editMeta(store.category(id), 'category'); break;
+    case 'rename-label': editMeta(store.label(id), 'label'); break;
     case 'delete-label':
-      if (confirm(`Delete the label “${store.label(id).name}”?`)) { store.deleteLabel(id); persist(); }
+      confirmDelete(`Delete “${store.label(id).name}”?`).then((ok) => { if (ok) { store.deleteLabel(id); persist(); } });
       break;
 
     case 'appearance': pref.appearance = el.dataset.v; applyTheme(); render(); break;
     case 'export': exportCards(); break;
     case 'sync-now': store.refresh().then(render); break;
     case 'sign-out':
-      if (confirm('Sign out? Your cards stay in your account.')) auth.signOut();
+      confirmDelete('Sign out?', 'Your cards stay in your account.', 'Sign out').then((ok) => { if (ok) auth.signOut(); });
       break;
     case 'auth-mode': ui.authMode = el.dataset.mode; ui.authError = ''; ui.authInfo = ''; render(); document.getElementById('auth-email')?.focus(); break;
     default: break;
@@ -782,7 +864,7 @@ document.addEventListener('input', (ev) => {
       break;
     }
     case 'translation': ui.editor.translation = t.value; break;
-    case 'q': ui.query = t.value; document.getElementById('results').innerHTML = resultsHTML(); break;
+    case 'q': ui.query = t.value; document.getElementById('clear-search').hidden = !t.value; document.getElementById('results').innerHTML = resultsHTML(); break;
     case 'token': settings.setToken(t.value); break;
     case 'openai-model': settings.openaiModel = t.value; break;
     case 'name': {
@@ -841,8 +923,9 @@ systemDark.addEventListener('change', () => { applyTheme(); render(); });
 // MARK: Start
 
 store.onSyncChange(() => {
-  const el = document.getElementById('sync-status');
-  if (el) el.textContent = syncText();
+  document.querySelectorAll('[data-sync]').forEach((el) => { el.textContent = syncText(); });
+  const error = document.querySelector('[data-sync-error]');
+  if (error) error.textContent = store.sync.status === 'error' ? store.sync.error : '';
 });
 
 const editing = () => ['edit', 'new'].includes(route().name);

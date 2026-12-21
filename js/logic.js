@@ -12,7 +12,10 @@ export const CATEGORY_COLORS = ['3340C9', 'B45309', '1F7A4D', 'C0392B', '7C3AED'
 export const EMPHASIS = { bold: true, colorHex: '2A4BD0' };
 
 export const ANTHROPIC_MODEL = 'claude-sonnet-5-5';
-export const DEFAULT_OPENAI_MODEL = 'gpt-4o';
+export const DEFAULT_MODELS = {
+  openai: 'gpt-4o',
+  openrouter: 'google/gemma-4-31b-it:free', // open weights, reads images, free
+};
 
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({
@@ -133,6 +136,16 @@ export function apiErrorMessage(body) {
 }
 
 // MARK: Dates and search
+
+/** Explains the failures a free OpenRouter model runs into; otherwise the provider's own text. */
+export function failureMessage(provider, status, body) {
+  if (provider === 'openrouter') {
+    if (status === 401) return 'OpenRouter did not accept the API token.';
+    if (status === 404) return 'this model is not available. Choose another one in Settings, API token.';
+    if (status === 429) return 'the free model is busy or today’s free limit is used up. Try again later.';
+  }
+  return apiErrorMessage(body);
+}
 
 export function relativeLabel(iso, now = new Date()) {
   const d = new Date(iso);

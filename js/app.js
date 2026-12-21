@@ -1,6 +1,6 @@
 import {
   WORD_COLORS, SCOPES, esc, splitWords, bionicSplit, cleanStyle, emphasisStyles, relativeLabel,
-  searchCards, highlightHTML,
+  searchCards, highlightHTML, DEFAULT_MODELS,
 } from './logic.js';
 import * as store from './store.js';
 import { db } from './store.js';
@@ -483,7 +483,8 @@ function tokenSection() {
     </div>
     <p class="muted small">Provider: ${PROVIDERS[provider]}</p>
     <input id="token" class="field" type="password" placeholder="API token" value="${esc(token)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API token">
-    ${provider === 'openai' ? `<input id="openai-model" class="field" placeholder="Model" value="${esc(settings.openaiModel)}" autocapitalize="off" spellcheck="false" aria-label="OpenAI model">` : ''}
+    ${DEFAULT_MODELS[provider] ? `<input id="ai-model" class="field" placeholder="Model" value="${esc(settings.model())}" autocapitalize="off" spellcheck="false" aria-label="${PROVIDERS[provider]} model">` : ''}
+    ${provider === 'openrouter' ? '<p class="muted small">Free: create a key at <a class="text-link" href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">openrouter.ai</a>. Free models may keep your photos for training, so avoid private documents.</p>' : ''}
     <p class="muted small">The token is stored only in this browser on this device and is sent only to ${PROVIDERS[provider]}.</p>
   </section>`;
 }
@@ -866,7 +867,7 @@ document.addEventListener('input', (ev) => {
     case 'translation': ui.editor.translation = t.value; break;
     case 'q': ui.query = t.value; document.getElementById('clear-search').hidden = !t.value; document.getElementById('results').innerHTML = resultsHTML(); break;
     case 'token': settings.setToken(t.value); break;
-    case 'openai-model': settings.openaiModel = t.value; break;
+    case 'ai-model': settings.setModel(t.value); break;
     case 'name': {
       pref.name = t.value;
       const initials = t.value.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();

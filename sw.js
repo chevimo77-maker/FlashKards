@@ -1,6 +1,6 @@
 // Offline support: the app shell is cached on install.
 // Bump VERSION whenever a shell file changes so phones pick up the new version.
-const VERSION = 'kartei-v5';
+const VERSION = 'kartei-v6';
 const SHELL = [
   './', './index.html', './css/styles.css', './js/app.js', './js/logic.js', './js/store.js', './js/ai.js', './js/auth.js', './js/config.js',
   './vendor/supabase-2.120.0.js',
@@ -21,7 +21,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
   // Never cache AI or database calls.
-  if (url.hostname.endsWith('anthropic.com') || url.hostname.endsWith('openai.com') || url.hostname.endsWith('supabase.co')) return;
+  if (url.hostname.endsWith('anthropic.com') || url.hostname.endsWith('openai.com') || url.hostname.endsWith('openrouter.ai') || url.hostname.endsWith('supabase.co')) return;
 
   if (url.origin === location.origin) {
     // Network first for the app itself, so updates arrive; cache when offline.

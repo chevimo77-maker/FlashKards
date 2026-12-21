@@ -1,16 +1,20 @@
-// Photo in, draft cards out. Calls Anthropic or OpenAI directly from the browser with the user's own token.
+// Photo in, draft cards out. Calls the chosen provider directly from the browser with the user's own token.
 import {
-  ANTHROPIC_MODEL, DEFAULT_OPENAI_MODEL, aiPrompt, anthropicText, apiErrorMessage, openAIText, parseCards,
+  ANTHROPIC_MODEL, DEFAULT_MODELS, aiPrompt, anthropicText, failureMessage, openAIText, parseCards,
 } from './logic.js';
 
-export const PROVIDERS = { anthropic: 'Anthropic', openai: 'OpenAI' };
+export const PROVIDERS = { anthropic: 'Anthropic', openai: 'OpenAI', openrouter: 'OpenRouter' };
 
 const tokenKey = (provider) => `kartei.token.${provider}`;
 export const settings = {
-  get provider() { return localStorage.getItem('kartei.provider') === 'openai' ? 'openai' : 'anthropic'; },
+  get provider() {
+    const v = localStorage.getItem('kartei.provider');
+    return Object.hasOwn(PROVIDERS, v) ? v : 'anthropic';
+  },
   set provider(v) { localStorage.setItem('kartei.provider', v); },
-  get openaiModel() { return localStorage.getItem('kartei.openaiModel') || DEFAULT_OPENAI_MODEL; },
-  set openaiModel(v) { localStorage.setItem('kartei.openaiModel', v.trim()); },
+  /** Model of a provider that lets the user choose one. */
+  model(provider = settings.provider) { return localStorage.getItem(`kartei.${provider}Model`) || DEFAULT_MODELS[provider]; },
+  setModel(value, provider = settings.provider) { localStorage.setItem(`kartei.${provider}Model`, value.trim()); },
   token(provider = settings.provider) { return localStorage.getItem(tokenKey(provider)) || ''; },
   setToken(value, provider = settings.provider) {
     if (value) localStorage.setItem(tokenKey(provider), value.trim());
@@ -37,13 +41,15 @@ export async function generate(file, { autoMeta, highlight }) {
   const jpeg = await prepareImage(file);
   const prompt = aiPrompt(autoMeta, highlight);
 
-  const req = provider === 'openai'
+  const router = provider === 'openrouter';
+  const chat = router || provider === 'openai'; // OpenRouter speaks OpenAI's Chat Completions
+  const req = chat
     ? {
-      url: 'https://api.openai.com/v1/chat/completions',
+      url: router ? 'https://openrouter.ai/api/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions',
       headers: { Authorization: `Bearer ${token}` },
       body: {
-        model: settings.openaiModel,
-        max_completion_tokens: 2000,
+        model: settings.model(provider),
+        ...(router ? { max_tokens: 8000 } : { max_completion_tokens: 2000 }),
         messages: [{
           role: 'user',
           content: [
@@ -86,10 +92,12 @@ export async function generate(file, { autoMeta, highlight }) {
     throw new Error(`The AI request failed: ${e.name === 'TimeoutError' ? 'it took too long' : 'no connection'}.`);
   }
   const body = await res.text();
-  if (!res.ok) throw new Error(`The AI request failed: ${apiErrorMessage(body)}`);
+  if (!res.ok) throw new Error(`The AI request failed: ${failureMessage(provider, res.status, body)}`);
   let json;
   try { json = JSON.parse(body); } catch { json = null; }
-  const text = provider === 'openai' ? openAIText(json) : anthropicText(json);
+  const text = chat ? openAIText(json) : anthropicText(json);
+  // OpenRouter can report a failure of the model's host inside a 200 answer.
+  if (text == null && json?.error?.message) throw new Error(`The AI request failed: ${json.error.message}`);
   if (text == null) throw new Error('The AI answer could not be read. Try another photo.');
   return parseCards(text);
 }

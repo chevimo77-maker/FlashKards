@@ -10,7 +10,7 @@ German flashcards as a web app you can add to your iPhone home screen. Mobile fi
 - Per-word formatting (bold, italic, underline, six colors) and bionic reading
 - Search by sentence, translation, category or label
 - Categories and labels (several per card)
-- Create with AI: photo (camera or library) to cards, with Anthropic or OpenAI
+- Create with AI: photo (camera or library) to cards, with Anthropic, OpenAI or OpenRouter (free open models such as Gemma 4)
 - Accounts (email and password) with Supabase; cards sync between devices
 - Light, dark or system appearance
 - Works offline once loaded (service worker)
@@ -48,7 +48,7 @@ npm test        # unit tests (Node 20+)
 - `js/store.js`: cards, categories and labels; local cache and Supabase sync (unit tested with a fake client); export and import.
 - `js/auth.js`: sign in, sign up, password reset.
 - `vendor/`: supabase-js, served from the repo so the app works offline.
-- `js/ai.js`: Anthropic Messages API and OpenAI Chat Completions, called from the browser.
+- `js/ai.js`: Anthropic Messages API and OpenAI Chat Completions (also for OpenRouter), called from the browser.
 - `js/app.js`: hash router and screens.
 - `sw.js`: offline cache. Bump `VERSION` when you change a shell file.
 - `tools/make_icons.py`: regenerates the PNG icons (web and iOS) from `icons/logo.svg`.

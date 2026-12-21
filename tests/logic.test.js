@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   bionicSplit, splitWords, normalizeStyles, cleanStyle, emphasisStyles, parseCards, ParseError,
-  anthropicText, openAIText, apiErrorMessage, aiPrompt, searchCards, highlightHTML, esc, relativeLabel,
+  anthropicText, openAIText, apiErrorMessage, failureMessage, aiPrompt, searchCards, highlightHTML, esc, relativeLabel,
 } from '../js/logic.js';
 
 // MARK: Bionic reading
@@ -141,4 +141,11 @@ test('relative dates', () => {
   assert.equal(relativeLabel(new Date(2026, 10, 26, 0, 5).toISOString(), now), 'Today');
   assert.equal(relativeLabel(new Date(2026, 10, 25, 23).toISOString(), now), 'Yesterday');
   assert.equal(relativeLabel(new Date(2026, 10, 20).toISOString(), now), 'Nov 20');
+});
+
+test('explains OpenRouter failures and keeps other messages', () => {
+  const body = '{"error":{"message":"Provider returned error"}}';
+  assert.match(failureMessage('openrouter', 429, body), /free limit/);
+  assert.equal(failureMessage('openrouter', 500, body), 'Provider returned error');
+  assert.equal(failureMessage('openai', 429, body), 'Provider returned error');
 });

@@ -142,6 +142,7 @@ body::before { content: ''; position: fixed; inset: 0 0 auto; height: env(safe-a
 
 .muted { color: var(--muted); }
 .intro { font-size: 14px; }
+.text-link { color: var(--accent); }
 .small { font-size: 13px; }
 .section {
   display: block; margin-bottom: 8px;

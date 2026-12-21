@@ -51,4 +51,4 @@ npm test        # unit tests (Node 20+)
 - `js/ai.js`: Anthropic Messages API and OpenAI Chat Completions, called from the browser.
 - `js/app.js`: hash router and screens.
 - `sw.js`: offline cache. Bump `VERSION` when you change a shell file.
-- `tools/make_icons.py`: regenerates the PNG icons.
+- `tools/make_icons.py`: regenerates the PNG icons (web and iOS) from `icons/logo.svg`.

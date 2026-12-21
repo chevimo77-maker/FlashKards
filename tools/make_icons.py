@@ -1,47 +1,37 @@
-# Draws the app icon (white "K" on the accent color) as PNG without external libraries.
-import math, struct, sys, zlib
+"""Renders icons/logo.svg to every PNG icon of the web app and, given a path, the iOS app icon.
 
-def seg_dist(px, py, ax, ay, bx, by):
-    dx, dy = bx - ax, by - ay
-    t = max(0, min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
-    return math.hypot(px - ax - t * dx, py - ay - t * dy)
+Usage: python3 tools/make_icons.py [path/to/ios-icon-1024.png]
+Needs Google Chrome (for the SVG filters) and macOS `sips`.
+"""
+import pathlib, re, subprocess, sys, tempfile
 
-def icon(size, maskable):
-    bg, fg = (0x33, 0x40, 0xC9), (0xFF, 0xFF, 0xFF)
-    s = size / 100.0
-    pad = 0 if maskable else 0  # full-bleed square; iOS and Android round the corners themselves
-    k = 0.8 if maskable else 1.0  # keep the glyph inside the maskable safe zone
-    c = 50
-    segs = [((38, 28), (38, 72)), ((38, 52), (62, 28)), ((44, 47), (63, 72))]
-    segs = [tuple(((x - c) * k + c, (y - c) * k + c) for x, y in sg) for sg in segs]
-    w = 9 * k
-    rows = []
-    for y in range(size):
-        row = bytearray([0])
-        for x in range(size):
-            # 4x supersampling for smooth edges
-            d = min(seg_dist((x + 0.5) / s, (y + 0.5) / s, *a, *b) for a, b in segs) - w / 2
-            if abs(d) > 1 / s:  # far from an edge: no smoothing needed
-                row += bytes(bg if d > 0 else fg)
-                continue
-            hits = 0
-            for sy in (0.125, 0.375, 0.625, 0.875):
-                for sx in (0.125, 0.375, 0.625, 0.875):
-                    px, py = (x + sx) / s, (y + sy) / s
-                    if any(seg_dist(px, py, *a, *b) <= w / 2 for a, b in segs):
-                        hits += 1
-            a = hits / 16
-            row += bytes(round(bg[i] * (1 - a) + fg[i] * a) for i in range(3))
-        rows.append(bytes(row))
-    raw = b''.join(rows)
-    def chunk(t, d):
-        return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
-    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, 2, 0, 0, 0))
-            + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
+CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+ICONS = pathlib.Path(__file__).resolve().parent.parent / 'icons'
+logo = (ICONS / 'logo.svg').read_text()
 
-out = sys.argv[1]
-for name, size, maskable in [('icon-192.png', 192, False), ('icon-512.png', 512, False),
-                             ('maskable-512.png', 512, True), ('apple-touch-icon.png', 180, False)]:
-    open(f'{out}/{name}', 'wb').write(icon(size, maskable))
-if len(sys.argv) > 2:  # the iOS app uses the same icon
-    open(sys.argv[2], 'wb').write(icon(1024, False))
+# The logo has rounded corners. iOS and Android cut the corners themselves and need a full square.
+square = '<rect width="256" height="256" fill="url(#paint0_linear_1_2)"/>'
+opening = re.search(r'<g clip-path="[^"]*">', logo).group(0)
+full = logo.replace(opening, opening + square, 1)
+# Android may cut a circle, so the maskable icon also drops the lit edge of the rounded shape.
+edge = re.compile(r'<g filter="url\(#filter0_ii_1_2\)">.*?</g>', re.S)
+assert edge.search(logo)
+maskable = edge.sub('', full, count=1)
+
+
+def render(svg, targets, tmp):
+    page, shot = tmp / 'icon.html', tmp / 'icon.png'
+    svg = svg.replace('width="256" height="256"', 'width="1024" height="1024"', 1)
+    page.write_text(f'<!doctype html><style>*{{margin:0}}svg{{display:block}}</style>{svg}')
+    subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
+                    f'--user-data-dir={tmp}/profile', '--default-background-color=00000000', '--window-size=1024,1024',
+                    f'--screenshot={shot}', page.as_uri()], check=True, capture_output=True, timeout=60)
+    for path, size in targets:
+        subprocess.run(['sips', '-z', str(size), str(size), str(shot), '--out', str(path)], check=True, capture_output=True)
+
+
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+    tmp = pathlib.Path(d)
+    render(logo, [(ICONS / 'icon-192.png', 192), (ICONS / 'icon-512.png', 512)], tmp)
+    render(maskable, [(ICONS / 'maskable-512.png', 512)], tmp)
+    render(full, [(ICONS / 'apple-touch-icon.png', 180)] + [(p, 1024) for p in sys.argv[1:2]], tmp)

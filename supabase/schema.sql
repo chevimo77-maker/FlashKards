@@ -30,6 +30,9 @@ create index if not exists categories_user_idx on public.categories (user_id);
 create index if not exists labels_user_idx on public.labels (user_id);
 create index if not exists cards_user_idx on public.cards (user_id);
 
+-- Newer projects do not grant table access by themselves. Signed-out visitors (anon) get none.
+grant select, insert, update, delete on public.categories, public.labels, public.cards to authenticated;
+
 alter table public.categories enable row level security;
 alter table public.labels enable row level security;
 alter table public.cards enable row level security;

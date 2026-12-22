@@ -100,7 +100,8 @@ begin
   end if;
   update private.ai_config set
     enabled = p_enabled, model = p_model, daily_limit = p_daily_limit, total_limit = p_total_limit,
-    api_key = coalesce(p_key, api_key);
+    api_key = coalesce(p_key, api_key)
+    where id; -- Supabase refuses updates without a where
   return public.admin_ai();
 end $$;
 
@@ -108,7 +109,7 @@ create or replace function public.admin_remove_ai_key() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   perform private.require_admin();
-  update private.ai_config set api_key = null, enabled = false;
+  update private.ai_config set api_key = null, enabled = false where id;
   return public.admin_ai();
 end $$;
 

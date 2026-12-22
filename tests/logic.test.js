@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   bionicSplit, splitWords, normalizeStyles, cleanStyle, emphasisStyles, parseCards, ParseError,
   anthropicText, openAIText, apiErrorMessage, failureMessage, aiPrompt, searchCards, highlightHTML, esc, relativeLabel,
@@ -156,4 +157,11 @@ test('the server uses the same prompt as the app', async () => {
   const body = src.match(/function aiPrompt\(autoMeta: boolean, highlight: boolean\): string \{([\s\S]*?)\n\}/)[1];
   const server = new Function('autoMeta', 'highlight', body);
   for (const a of [true, false]) for (const h of [true, false]) assert.equal(server(a, h), aiPrompt(a, h));
+});
+
+test('every update and delete in admin.sql has a where (Supabase refuses the rest)', () => {
+  const sql = readFileSync(new URL('../supabase/admin.sql', import.meta.url), 'utf8').replace(/--.*$/gm, '');
+  const found = sql.match(/\b(update private\.|delete from )[^;]*;/g);
+  assert.ok(found.length >= 3);
+  for (const s of found) assert.match(s, /\bwhere\b/);
 });

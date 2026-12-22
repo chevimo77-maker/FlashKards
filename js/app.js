@@ -131,6 +131,8 @@ const ui = {
   aiPreview: null,
   aiLoading: false,
   aiError: '',
+  tokenDraft: '', // typed but not connected yet
+  tokenError: '',
   drafts: [],
   importMessage: '',
   admin: null, // dashboard data
@@ -481,17 +483,28 @@ function resultsHTML() {
 function tokenSection() {
   const provider = settings.provider;
   const token = settings.token();
-  return `<section class="card stack">
+  return `<form class="card stack" data-form="token" novalidate>
     <div class="row-between">
       <h2 class="title">Connection</h2>
       ${token ? `<span class="badge ok">${icon(I.check, 14)} Connected</span>` : ''}
     </div>
     <p class="muted small">Provider: ${PROVIDERS[provider]}</p>
-    <input id="token" class="field" type="password" placeholder="API token" value="${esc(token)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API token">
+    ${token ? `<p>Key saved, ends in ${esc(token.slice(-4))}</p>` : `<input id="token" class="field" type="password" placeholder="Paste your API key" value="${esc(ui.tokenDraft)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API key">
+    ${ui.tokenError ? `<p class="error" role="alert">${esc(ui.tokenError)}</p>` : ''}
+    <button class="btn primary">Connect</button>`}
     ${DEFAULT_MODELS[provider] ? `<input id="ai-model" class="field" placeholder="Model" value="${esc(settings.model())}" autocapitalize="off" spellcheck="false" aria-label="${PROVIDERS[provider]} model">` : ''}
     ${provider === 'openrouter' ? '<p class="muted small">Free: create a key at <a class="text-link" href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">openrouter.ai</a>. Free models may keep your photos for training, so avoid private documents.</p>' : ''}
     <p class="muted small">The token is stored only in this browser on this device and is sent only to ${PROVIDERS[provider]}.</p>
-  </section>`;
+    ${token ? '<button type="button" class="btn danger-text" data-act="disconnect">Disconnect</button>' : ''}
+  </form>`;
+}
+
+function connectToken(form) {
+  const key = form.querySelector('#token')?.value.trim();
+  if (key == null) return; // already connected: Enter in the model field
+  ui.tokenError = key ? '' : 'Paste your API key first.';
+  if (key) { settings.setToken(key); ui.tokenDraft = ''; }
+  render();
 }
 
 function tokenScreen() {
@@ -709,6 +722,7 @@ function settingsView() {
       <div class="list">
         <a class="list-row tall" href="#/account"><span class="grow"><span class="ellipsis">${esc(ui.session?.user?.email ?? '')}</span>
           <span class="hint" data-sync>${esc(syncText())}</span></span><span class="chevron">${icon(I.chevron, 16)}</span></a>
+        <button class="list-row action danger" data-act="sign-out">Log out</button>
       </div>
     </section>
     <section>
@@ -768,7 +782,7 @@ function account() {
       <p class="footnote error" data-sync-error>${failed ? esc(store.sync.error) : ''}</p>
     </section>
     <section>
-      <div class="list"><button class="list-row action danger" data-act="sign-out">Sign out</button></div>
+      <div class="list"><button class="list-row action danger" data-act="sign-out">Log out</button></div>
       <p class="footnote">Your cards stay in your account.</p>
     </section>
   </div>`;
@@ -800,6 +814,7 @@ function admin() {
           ${a.key_hint ? `<span class="badge ok">${icon(I.check, 14)} Ends in ${esc(a.key_hint)}</span>` : ''}</div>
         <input class="field" type="password" name="key" placeholder="${a.key_hint ? 'Paste a new key to replace it' : 'sk-or-v1-…'}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="OpenRouter key">
         <p class="muted small">Stored on the server. Nobody can read it here again, not even you.</p>
+        <button type="button" class="btn primary" data-act="admin-connect" ${ui.adminBusy ? 'disabled' : ''}>${a.key_hint ? 'Replace key' : 'Connect'}</button>
         ${a.key_hint ? '<button type="button" class="btn danger-text" data-act="admin-remove-key">Remove key</button>' : ''}
       </section>
       <section class="card stack">
@@ -907,12 +922,21 @@ document.addEventListener('click', (ev) => {
 
     case 'appearance': pref.appearance = el.dataset.v; applyTheme(); render(); break;
     case 'export': exportCards(); break;
+    case 'admin-connect': {
+      const form = el.closest('form');
+      if (form.elements.key.value.trim()) form.requestSubmit();
+      else { ui.adminError = 'Paste the OpenRouter key first.'; render(); }
+      break;
+    }
     case 'admin-remove-key':
       confirmDelete('Remove the key?', 'Free AI stops for everyone.', 'Remove').then((ok) => { if (ok) runAdmin(freeAI.removeKey, 'Key removed.'); });
       break;
+    case 'disconnect':
+      confirmDelete('Disconnect?', 'The key is removed from this browser.', 'Disconnect').then((ok) => { if (ok) { settings.setToken(''); render(); } });
+      break;
     case 'sync-now': store.refresh().then(render); break;
     case 'sign-out':
-      confirmDelete('Sign out?', 'Your cards stay in your account.', 'Sign out').then((ok) => { if (ok) auth.signOut(); });
+      confirmDelete('Log out?', 'Your cards stay in your account.', 'Log out').then((ok) => { if (ok) auth.signOut(); });
       break;
     case 'auth-mode': ui.authMode = el.dataset.mode; ui.authError = ''; ui.authInfo = ''; render(); document.getElementById('auth-email')?.focus(); break;
     default: break;
@@ -943,6 +967,7 @@ document.addEventListener('submit', (ev) => {
   ev.preventDefault();
   if (form.dataset.form === 'auth') { if (!ui.authBusy) submitAuth(form); return; }
   if (form.dataset.form === 'admin') { if (!ui.adminBusy) submitAdmin(form); return; }
+  if (form.dataset.form === 'token') { connectToken(form); return; }
   const name = form.elements.name.value.trim();
   if (!name) return;
   if (form.dataset.form === 'add-cat') store.categoryNamed(name); else store.labelNamed(name);
@@ -965,7 +990,7 @@ document.addEventListener('input', (ev) => {
     }
     case 'translation': ui.editor.translation = t.value; break;
     case 'q': ui.query = t.value; document.getElementById('clear-search').hidden = !t.value; document.getElementById('results').innerHTML = resultsHTML(); break;
-    case 'token': settings.setToken(t.value); break;
+    case 'token': ui.tokenDraft = t.value; break; // saved by Connect
     case 'ai-model': settings.setModel(t.value); break;
     case 'name': {
       pref.name = t.value;
@@ -983,8 +1008,7 @@ document.addEventListener('change', async (ev) => {
   const t = ev.target;
   if (t.dataset.draft != null) { ui.drafts[Number(t.dataset.draft)].include = t.checked; render(); return; }
   switch (t.id) {
-    case 'token': render(); break; // refresh the Connected badge and the Generate button
-    case 'provider': settings.provider = t.value; render(); break;
+    case 'provider': settings.provider = t.value; ui.tokenDraft = ''; ui.tokenError = ''; render(); break;
     case 'photo-input': case 'camera-input': setPhoto(t.files[0]); break;
     case 'auto-meta': pref.autoMeta = t.checked; break;
     case 'highlight': pref.highlight = t.checked; break;
@@ -1039,6 +1063,7 @@ async function startSession(session) {
   if (!session) {
     store.close();
     freeAI.resetFree();
+    ui.tokenDraft = '';
     ui.admin = null;
     ui.editor = null;
     ui.drafts = [];

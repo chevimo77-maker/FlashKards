@@ -1,6 +1,6 @@
 // Offline support: the app shell is cached on install.
 // Bump VERSION whenever a shell file changes so phones pick up the new version.
-const VERSION = 'kartei-v7';
+const VERSION = 'kartei-v8';
 const SHELL = [
   './', './index.html', './css/styles.css', './js/app.js', './js/logic.js', './js/store.js', './js/ai.js', './js/free.js', './js/auth.js', './js/config.js',
   './vendor/supabase-2.120.0.js',

@@ -1,10 +1,10 @@
 // Offline support: the app shell is cached on install.
 // Bump VERSION whenever a shell file changes so phones pick up the new version.
-const VERSION = 'kartei-v8';
+const VERSION = 'kartei-v9';
 const SHELL = [
   './', './index.html', './css/styles.css', './js/app.js', './js/logic.js', './js/store.js', './js/ai.js', './js/free.js', './js/auth.js', './js/config.js',
   './vendor/supabase-2.120.0.js',
-  './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
+  './manifest.webmanifest', './icons/brand.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (e) => {
